@@ -20,6 +20,16 @@ namespace ComicDeck
             SetTitleBar(AppTitleBar);
             AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             AppWindow.SetIcon("Assets/AppIcon.ico");
+            AppWindow.Closing += async (_, args) =>
+            {
+                if (_closeHandled || NavFrame.Content is not ReaderPage reader) return;
+
+                args.Cancel = true;     // hold the close until the save finishes
+                _closeHandled = true;
+                try { await reader.ViewModel.CloseAsync(); }
+                catch (Exception) { }   // a failed save must never trap the window open
+                Close();
+            };
 
             new WindowStateService().Attach(AppWindow);
         }
@@ -112,5 +122,8 @@ namespace ComicDeck
             var path = items.OfType<StorageFile>().Select(f => f.Path).FirstOrDefault(ComicFileTypes.IsComic);
             if (path is not null) await OpenComicAsync(path);
         }
+
+        private bool _closeHandled;
+
     }
 }
