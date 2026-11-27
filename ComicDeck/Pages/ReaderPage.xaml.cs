@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Input;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -301,6 +302,8 @@ namespace ComicDeck.Pages
 
         private async void Scroller_Tapped(object sender, TappedRoutedEventArgs e)
         {
+            if (_suppressTap) { _suppressTap = false; return; }
+
             var x = e.GetPosition(Scroller).X / Scroller.ActualWidth;
 
             if (x < 0.3)
@@ -338,6 +341,47 @@ namespace ComicDeck.Pages
             var contentX = (Scroller.HorizontalOffset + position.X) / Scroller.ZoomFactor;
             var contentY = (Scroller.VerticalOffset + position.Y) / Scroller.ZoomFactor;
             Scroller.ChangeView(contentX * zoom - position.X, contentY * zoom - position.Y, zoom);
+        }
+
+        private bool _panning, _dragged, _suppressTap;
+        private Point _panStart;
+        private double _panX, _panY;
+
+        private void PageHost_PointerPressed(object sender, PointerRoutedEventArgs e)
+        {
+            var point = e.GetCurrentPoint(Scroller);
+            if (point.PointerDeviceType != PointerDeviceType.Mouse || !point.Properties.IsLeftButtonPressed) return;
+            if (Scroller.ScrollableWidth <= 0 && Scroller.ScrollableHeight <= 0) return;    // nothing to pan
+
+            _suppressTap = false;
+            _dragged = false;
+            _panning = true;
+            _panStart = point.Position;
+            _panX = Scroller.HorizontalOffset;
+            _panY = Scroller.VerticalOffset;
+            PageHost.CapturePointer(e.Pointer);
+        }
+
+        private void PageHost_PointerMoved(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_panning) return;
+
+            var position = e.GetCurrentPoint(Scroller).Position;
+            var dx = position.X - _panStart.X;
+            var dy = position.Y - _panStart.Y;
+
+            if (!_dragged && Math.Abs(dx) + Math.Abs(dy) < 6) return;   // a click, not a drag
+            _dragged = true;
+
+            Scroller.ChangeView(_panX - dx, _panY - dy, null, disableAnimation: true);
+        }
+
+        private void PageHost_PointerReleased(object sender, PointerRoutedEventArgs e)
+        {
+            if (!_panning) return;
+            _panning = false;
+            _suppressTap = _dragged;    // the release of a drag must not count as a click zone tap
+            PageHost.ReleasePointerCaptures();
         }
 
         // overlay

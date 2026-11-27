@@ -40,7 +40,12 @@
             
             <!-- the outer star columns centre the pages when they are smaller than the viewport -->
             <Grid x:Name="PageHost" Background="Transparent"
-                  PointerWheelChanged="Scroller_PointerWheelChanged">
+                  PointerWheelChanged="Scroller_PointerWheelChanged"
+                  PointerPressed="PageHost_PointerPressed"
+                  PointerMoved="PageHost_PointerMoved"
+                  PointerReleased="PageHost_PointerReleased"
+                  PointerCanceled="PageHost_PointerReleased"
+                  PointerCaptureLost="PageHost_PointerReleased">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
