@@ -95,5 +95,21 @@ namespace ComicDeck.Services
             }
         }
 
+        ///<summary> Deletes thumbnails that no comic uses any more (removed comics, or covers of changed files). </summary>
+        public Task CleanUpAsync(IReadOnlyCollection<ComicListItem> items) => Task.Run(() =>
+        {
+            if (items.Count == 0 || !Directory.Exists(_folder)) return;     // nothing known: delete nothing
+
+            var keep = items
+                .Select(i => $"{i.Id}_{i.FileModifiedUtc.Ticks}.jpg")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var file in Directory.EnumerateFiles(_folder))
+            {
+                if (keep.Contains(Path.GetFileName(file))) continue;
+                try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        });
+
     }
 }
