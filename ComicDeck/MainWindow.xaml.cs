@@ -97,7 +97,14 @@ namespace ComicDeck
             int? id = null;
             try
             {
+                var repo = App.GetService<IComicRepository>();
                 var found = await App.GetService<IComicRepository>().FindComicIdAsync(path);
+                if (found == 0)
+                {
+                    var size = new FileInfo(path).Length;
+                    found = await repo.FindComicIdByFileAsync(Path.GetFileName(path), size);
+                }
+                if (found != 0) id = found;
             }
             catch (Exception)
             {

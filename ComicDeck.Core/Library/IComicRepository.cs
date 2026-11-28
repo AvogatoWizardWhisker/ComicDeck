@@ -40,5 +40,8 @@ namespace ComicDeck.Core.Library
 
         ///<summary> The summary text for each comic id that has one</summary>
         Task<IReadOnlyDictionary<int, string>> GetSummariesAsync(IReadOnlyCollection<int> comicIds, CancellationToken cancellationToken = default);
+
+        ///<summary>An exact path is fragile. Fall back to matching on file name and size, which almost never collides.</summary>
+        Task<int> FindComicIdByFileAsync(string fileName, long fileSize, CancellationToken cancellationToken = default);
     }
 }

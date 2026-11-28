@@ -351,7 +351,7 @@ namespace ComicDeck.Pages
         {
             var point = e.GetCurrentPoint(Scroller);
             if (point.PointerDeviceType != PointerDeviceType.Mouse || !point.Properties.IsLeftButtonPressed) return;
-            if (Scroller.ScrollableWidth <= 0 && Scroller.ScrollableHeight <= 0) return;    // nothing to pan
+            if (Scroller.ScrollableWidth <= 0 && Scroller.ScrollableHeight <= 0) return;   // nothing to pan
 
             _suppressTap = false;
             _dragged = false;
@@ -380,7 +380,7 @@ namespace ComicDeck.Pages
         {
             if (!_panning) return;
             _panning = false;
-            _suppressTap = _dragged;    // the release of a drag must not count as a click zone tap
+            _suppressTap = _dragged;   // the release of a drag must not count as a click zone tap
             PageHost.ReleasePointerCaptures();
         }
 
