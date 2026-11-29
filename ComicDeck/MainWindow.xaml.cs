@@ -132,5 +132,16 @@ namespace ComicDeck
 
         private bool _closeHandled;
 
+        public void BringToFront()
+        {
+            if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+                presenter.Restore();
+
+            Activate();
+            SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hwnd);
     }
 }

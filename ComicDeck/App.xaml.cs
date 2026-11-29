@@ -70,13 +70,28 @@ namespace ComicDeck
             }
         }
 
-        private static string? GetLaunchFilePath()
+        private static string? FilePathFrom(AppActivationArguments activation) =>
+            activation.Kind == ExtendedActivationKind.File
+            && activation.Data is Windows.ApplicationModel.Activation.IFileActivatedEventArgs file
+            ? file.Files.FirstOrDefault()?.Path
+            : null;
+
+        private static string? GetLaunchFilePath() =>
+            FilePathFrom(AppInstance.GetCurrent().GetActivatedEventArgs());
+
+        ///<summary> Called on a background thread whhen a later launch is redirected to this instance.</summary>
+        public static void OnRedirectedActivation(AppActivationArguments activation)
         {
-            var activiation = AppInstance.GetCurrent().GetActivatedEventArgs();
-            return activiation.Kind == ExtendedActivationKind.File
-                && activiation.Data is Windows.ApplicationModel.Activation.IFileActivatedEventArgs file
-                ? file.Files.FirstOrDefault()?.Path
-                : null;
+            var path = FilePathFrom(activation);
+
+            if (CurrentWindow is not MainWindow window) return;     // still starting up: the launch is dropped
+
+            window.DispatcherQueue.TryEnqueue(async () =>
+            {
+                window.BringToFront();
+                if (path is not null)
+                    await window.OpenComicAsync(path);
+            });
         }
 
         private static IServiceProvider ConfigureServices(ComicDatabase database)
