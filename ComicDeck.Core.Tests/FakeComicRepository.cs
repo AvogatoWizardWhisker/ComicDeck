@@ -131,4 +131,11 @@ internal sealed class FakeComicRepository : IComicRepository
         IReadOnlyCollection<int> comicIds, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyDictionary<int, string>>(Comics.Where(c => comicIds.Contains(c.Id) && !string.IsNullOrWhiteSpace(c.Summary))
             .ToDictionary(c => c.Id, c => c.Summary!));
+
+    public Task<int> FindComicIdByFileAsync(string fileName, long fileSize, CancellationToken ct = default)
+    {
+        var matches = Comics.Where(c => c.FileSize == fileSize &&
+            Path.GetFileName(c.FilePath).Equals(fileName, StringComparison.OrdinalIgnoreCase)).ToList();
+        return Task.FromResult(matches.Count == 1 ? matches[0].Id : 0);
+    }
 }

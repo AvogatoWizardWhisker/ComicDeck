@@ -52,6 +52,16 @@ namespace ComicDeck
             _window.Closed += async (_, _) => await database.DisposeAsync();
             _window.Activate();
 
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var items = await GetService<IComicRepository>().GetLibraryItemsAsync();
+                    await GetService<CoverThumbnailService>().CleanUpAsync(items);
+                }
+                catch (Exception) { } // housekeeping must never affect startup... "A MAN NEEDS A MAID A MAN NEEDS A MAN NEEDS A MAID!!!"
+            });
+
             if (GetLaunchFilePath() is { } openPath && _window is MainWindow main)
             {
                 // low priority runs after the navigation view has made its first (Home) selection,

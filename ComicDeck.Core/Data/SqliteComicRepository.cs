@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.Design;
 using System.Text;
 using ComicDeck.Core.Library;
 using ComicDeck.Core.Models;
@@ -165,6 +166,20 @@ namespace ComicDeck.Core.Data
                 $"SELECT Id, Summary FROM Comic WHERE Id IN ({ids}) AND Summary IS NOT NULL AND Summary <> ''");
 
             return rows.ToDictionary(c => c.Id, c => c.Summary!);
+        }
+
+        public async Task<int> FindComicIdByFileAsync(string fileName, long fileSize, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var suffix = Path.DirectorySeparatorChar + fileName;
+            var length = suffix.EnumerateRunes().Count();
+
+            // Count only: files with the same name and size but in different folders would be ambiguous
+            var ids = await _db.QueryScalarsAsync<int>(
+                "SELECT Id FROM Comic WHERE FileSize = ? AND substr(FilePath, -?) = COLLATE NOCASE LIMIT 2",
+                fileSize, length, suffix);
+
+            return ids.Count == 1 ? ids[0] : 0;
         }
     }
 }

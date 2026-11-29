@@ -20,8 +20,8 @@ namespace ComicDeck.Pages
         private async void OpenComic_Click(object sender, RoutedEventArgs e)
         {
             var path = await FilePickers.PickComicAsync();
-            if (path is not null)
-                Frame.Navigate(typeof(ReaderPage), new ReaderRequest(path));
+            if (path is not null && App.CurrentWindow is MainWindow shell)
+                await shell.OpenComicAsync(path);   // looks up the library id, so progress is saved
         }
 
         private void ContinueList_ItemClick(object sender, ItemClickEventArgs e)
