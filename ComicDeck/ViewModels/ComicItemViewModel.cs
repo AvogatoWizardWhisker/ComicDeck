@@ -100,5 +100,7 @@ namespace ComicDeck.ViewModels
             }
         }
 
+        ///<summary> True for a file opened from outside the library. It has no favorites or read-state actions</summary>
+        public bool IsOutsideLibrary => _item.Id < 0;
     }
 }

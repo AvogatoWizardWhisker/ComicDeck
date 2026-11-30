@@ -28,6 +28,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     private readonly SemaphoreSlim _navGate = new(1, 1);
     private readonly Dictionary<int, bool> _landscape = new();
 
+    private readonly IRecentFileRepository _recents;
+    private RecentFile? _recent;    // set when the comic is not in the library
+
     private IComicArchive? _archive;
     private PageCache? _cache;
     private DecodeRequest _request;
@@ -44,7 +47,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         IComicRepository comics,
         TimeProvider time,
         IMetadataService metadata,
-        ReaderSettings settings)
+        ReaderSettings settings,
+        IRecentFileRepository recents)
     {
         _archiveFactory = archiveFactory;
         _loader = loader;
@@ -52,6 +56,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _time = time;
         _metadata = metadata;
         _settings = settings;
+        _recents = recents;
 
         Title = string.Empty;
         FitMode = settings.FitMode;
@@ -159,8 +164,41 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
             if (progress.Status == ReadStatus.InProgress)
                 start = Math.Clamp(progress.CurrentPage, 0, PageCount - 1);
         }
+        else
+        {
+            var recent = await LoadRecentAsync(path, archive.Pages.Count);
+            if (token != _loadVersion) return;
+
+            _recent = recent;
+            _progress = new ReadingProgress
+            {
+                CurrentPage = recent.CurrentPage,
+                Status = recent.Status,
+                LastReadUtc = recent.LastReadUtc
+            };
+            if (recent.Status == ReadStatus.InProgress)
+                start = Math.Clamp(recent.CurrentPage, 0, PageCount - 1);
+        }
 
         await NavigateAsync(() => PlanAtAsync(start), track: false);
+    }
+
+    private async Task<RecentFile> LoadRecentAsync(string path, int pageCount)
+    {
+        RecentFile recent;
+        try { recent = await _recents.GetByPathAsync(path) ?? new RecentFile { FilePath = path }; }
+        catch (Exception) { recent = new RecentFile { FilePath = path }; }  // never block opening
+
+        try
+        {
+            var info = new FileInfo(path);
+            recent.FileSize = info.Length;
+            recent.FileModifiedUtc = info.LastWriteTimeUtc;
+        }
+        catch (Exception) { }
+
+        recent.PageCount = pageCount;
+        return recent;
     }
 
     private async Task<bool> ReadIsRightToLeftAsync(IComicArchive archive)
@@ -441,18 +479,42 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
             if (!_dirty) return;
             _dirty = false;
 
-            var snapshot = new ReadingProgress
-            {
-                Id = progress.Id,
-                ComicId = progress.ComicId,
-                CurrentPage = progress.CurrentPage,
-                Status = progress.Status,
-                LastReadUtc = progress.LastReadUtc,
-                CompletedUtc = progress.CompletedUtc
-            };
+            var now = _time.GetUtcNow().UtcDateTime;
 
-            await _comics.SaveProgressAsync(snapshot);
-            progress.Id = snapshot.Id;
+            if (_recent is { } recent)
+            {
+                // File outside the library: save to the RecentFile table.
+                var copy = new RecentFile
+                {
+                    Id = recent.Id,
+                    FilePath = recent.FilePath,
+                    FileSize = recent.FileSize,
+                    FileModifiedUtc = recent.FileModifiedUtc,
+                    PageCount = recent.PageCount,
+                    CurrentPage = progress.CurrentPage,
+                    Status = progress.Status,
+                    LastReadUtc = progress.LastReadUtc ?? now
+                };
+
+                await _recents.SaveAsync(copy);
+                recent.Id = copy.Id;   // the next save updates instead of inserting
+            }
+            else
+            {
+                // Library comic: unchanged from before.
+                var snapshot = new ReadingProgress
+                {
+                    Id = progress.Id,
+                    ComicId = progress.ComicId,
+                    CurrentPage = progress.CurrentPage,
+                    Status = progress.Status,
+                    LastReadUtc = progress.LastReadUtc,
+                    CompletedUtc = progress.CompletedUtc
+                };
+
+                await _comics.SaveProgressAsync(snapshot);
+                progress.Id = snapshot.Id;
+            }
         }
         catch (Exception)
         {
@@ -478,6 +540,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _saveDelay?.Cancel();
         _saveDelay = null;
         _progress = null;
+        _recent = null;
         _dirty = false;
 
         _cache?.Dispose();       // the cache first,

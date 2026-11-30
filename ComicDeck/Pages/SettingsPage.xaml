@@ -87,9 +87,41 @@
                     </ItemsControl>
                 </StackPanel>
             </Expander>
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recent files" Margin="0,12,0,0" />
 
-            <TextBlock Text="Removing a folder takes its comics out of your library, with their reading progress and favorites. Your files are not deleted."
-                       Opacity="0.9" TextWrapping="Wrap" />
+            <Grid Padding="16,12" ColumnSpacing="16" CornerRadius="4"
+                  Background="{ThemeResource LayerFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <FontIcon Glyph="&#xE81C;" VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Manage recent files" />
+                    <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                   Style="{StaticResource CaptionTextBlockStyle}"
+                   Text="Comics opened from outside your library are remembered on Home. Clearing forgets them. Your files and library are not affected." />
+                </StackPanel>
+
+                <Button x:Name="ClearRecentButton" Grid.Column="2" Content="Clear recent comics" Click="ClearRecent_Click"
+                        VerticalAlignment="Center" />
+            </Grid>
+
+            <TeachingTip x:Name="ClearedTip"
+                         Target="{x:Bind ClearRecentButton}"
+                         Title="Recent files cleared"
+                         Subtitle="Your files and library were not affected"
+                         PreferredPlacement="Bottom"
+                         IsLightDismissEnabled="True">
+                <TeachingTip.IconSource>
+                    <FontIconSource Glyph="&#xE73E;"/>
+                </TeachingTip.IconSource>
+                
+            </TeachingTip>
 
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap" Opacity="0.8" />
             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" Margin="0,12,0,0" />

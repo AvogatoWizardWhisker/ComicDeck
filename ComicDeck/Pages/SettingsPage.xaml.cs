@@ -44,7 +44,7 @@ namespace ComicDeck.Pages
             {
                 XamlRoot = XamlRoot,
                 Title = "Remove this folder?",
-                Content = $"{folder.Path}\n\nIts comics will leave your library, with their reading progress and favorites. The files stay on your your disk.",
+                Content = $"{folder.Path}\n\nIts comics will leave your library, with their reading progress and favorites. The files stay on your disk.",
                 PrimaryButtonText = "Remove",
                 CloseButtonText = "Cancel",
                 DefaultButton = ContentDialogButton.Close
@@ -108,6 +108,16 @@ namespace ComicDeck.Pages
 
             await dialog.ShowAsync();
         }
+
+        private async void ClearRecent_Click(object sender, RoutedEventArgs e)
+        {
+            await ViewModel.ClearRecentAsync();
+
+            ClearedTip.IsOpen = true;
+            await Task.Delay(3000);     // close automatically after 3 seconds
+            ClearedTip.IsOpen = false;
+        }
+            
 
     }
 }

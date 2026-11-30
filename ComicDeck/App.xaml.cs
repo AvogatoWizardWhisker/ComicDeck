@@ -57,7 +57,9 @@ namespace ComicDeck
                 try
                 {
                     var items = await GetService<IComicRepository>().GetLibraryItemsAsync();
-                    await GetService<CoverThumbnailService>().CleanUpAsync(items);
+                    var recents = await GetService<IRecentFileRepository>().GetAllAsync();
+                    var keep = items.Concat(recents.Select(r => r.ToListItem())).ToList();
+                    await GetService<CoverThumbnailService>().CleanUpAsync(keep);
                 }
                 catch (Exception) { } // housekeeping must never affect startup... "A MAN NEEDS A MAID A MAN NEEDS A MAN NEEDS A MAID!!!"
             });
@@ -106,6 +108,7 @@ namespace ComicDeck
             services.AddSingleton<IMetadataService, MetadataService>();
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<LibraryScanner, LibraryScanner>();
+            services.AddSingleton<IRecentFileRepository, SqliteRecentFileRepository>();
 
             //App services
             services.AddSingleton<PageImageLoader>();

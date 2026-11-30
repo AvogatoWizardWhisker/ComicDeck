@@ -13,12 +13,14 @@ namespace ComicDeck.ViewModels
 
         private readonly IComicRepository _comics;
         private readonly CoverThumbnailService _thumbnails;
+        private readonly IRecentFileRepository _recents;
 
-        public HomeViewModel(IComicRepository comics, CoverThumbnailService thumbnails)
+        public HomeViewModel(IComicRepository comics, CoverThumbnailService thumbnails, IRecentFileRepository recent)
         {
             _comics = comics;
             _thumbnails = thumbnails;
             ContinueReading = Array.Empty<ComicItemViewModel>();
+            _recents = recent;
         }
 
         [ObservableProperty]
@@ -31,8 +33,18 @@ namespace ComicDeck.ViewModels
 
         public async Task LoadAsync()
         {
-            var rows = await _comics.GetContinueReadingAsync(ShelfSize);
-            ContinueReading = rows.Select(r => new ComicItemViewModel(r, _thumbnails)).ToList();
+            var library = await _comics.GetContinueReadingAsync(ShelfSize);
+            var recents = await _recents.GetRecentAsync(ShelfSize);
+
+            var merged = await Task.Run(() =>
+                library
+                    .Concat(recents.Where(r => File.Exists(r.FilePath)).Select(r => r.ToListItem()))
+                    .OrderByDescending(i => i.LastReadUtc ?? DateTime.MinValue)
+                    .Take(ShelfSize)
+                    .Select(i => new ComicItemViewModel(i, _thumbnails))
+                    .ToList());
+
+            ContinueReading = merged;
         }
 
         public async Task ToggleFavoriteAsync(ComicItemViewModel comic)
