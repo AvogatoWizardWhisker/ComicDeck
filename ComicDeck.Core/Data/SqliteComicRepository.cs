@@ -132,7 +132,8 @@ namespace ComicDeck.Core.Data
                 """
                 SELECT c.Id, c.FilePath, c.Title, s.Name AS SeriesName, c.Number, c.PageCount,
                        c.FileSize, c.FileModifiedUtc, c.IsFavorite,
-                       p.CurrentPage AS CurrentPage, p.Status AS Status
+                       p.CurrentPage AS CurrentPage, p.Status AS Status,
+                       p.LastReadUtc AS LastReadUtc
                 FROM Comic c
                 JOIN ReadingProgress p ON p.ComicId = c.Id
                 LEFT JOIN Series s ON s.Id = c.SeriesId

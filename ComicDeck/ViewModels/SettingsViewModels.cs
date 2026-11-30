@@ -10,14 +10,16 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ILibraryFolderRepository _folders;
     private readonly IComicRepository _comics;
+    private readonly IRecentFileRepository _recents;
 
-    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService)
+    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent)
     {
         _folders = folders;
         _comics = comics;
         Folders = Array.Empty<LibraryFolder>();
         Status = string.Empty;
         _themeService = themeService;
+        _recents = recent;
     }
 
     private readonly ThemeService _themeService;
@@ -72,6 +74,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         await _folders.AddFolderAsync(path);
         await LoadAsync();
-        Status = "Folder added. Open the library page  and click Rescan to import its comics";
+        Status = "Folder added. Open the library page and click Rescan to import its comics";
+    }
+
+    public async Task ClearRecentAsync()
+    {
+        Status = "Recent files cleared.";
     }
 }

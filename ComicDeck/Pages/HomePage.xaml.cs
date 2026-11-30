@@ -27,7 +27,8 @@ namespace ComicDeck.Pages
         private void ContinueList_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is ComicItemViewModel comic)
-                Frame.Navigate(typeof(ReaderPage), new ReaderRequest(comic.FilePath, comic.Id));
+                Frame.Navigate(typeof(ReaderPage),
+                    new ReaderRequest(comic.FilePath, comic.Id > 0 ? comic.Id : null));
         }
 
         private void ContinueList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

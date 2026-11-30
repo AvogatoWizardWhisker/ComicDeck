@@ -18,9 +18,11 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     private ComicDatabase _db = null!;
     private SqliteComicRepository _repo = null!;
     private SqliteLibraryFolderRepository _folders = null!;
+    private SqliteRecentFileRepository _recents = null!;
 
     public async ValueTask InitializeAsync()
     {
+        _recents = new SqliteRecentFileRepository(_db);
         _db = await ComicDatabase.OpenAsync(Path.Combine(_dir, "test.db"));
         _repo = new SqliteComicRepository(_db);
         _folders = new SqliteLibraryFolderRepository(_db);
@@ -288,5 +290,68 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
         Assert.Equal(0, await _repo.FindComicIdAsync(@"D:\Comics\missing.cbz", TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Recent_file_round_trips_and_updates_in_place()
+    {
+        var file = new RecentFile
+        {
+            FilePath = @"E:\Downloads\one.cbz",
+            PageCount = 20,
+            CurrentPage = 5,
+            Status = ReadStatus.InProgress,
+            LastReadUtc = DateTime.UtcNow
+        };
+        await _recents.SaveAsync(file, TestContext.Current.CancellationToken);
+        Assert.NotEqual(0, file.Id);
+
+        file.CurrentPage = 9;
+        await _recents.SaveAsync(file, TestContext.Current.CancellationToken);
+
+        var loaded = await _recents.GetByPathAsync(@"e:\downloads\ONE.cbz", TestContext.Current.CancellationToken);
+        Assert.Equal(9, loaded!.CurrentPage);
+        Assert.Single(await _recents.GetAllAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Recent_list_skips_library_files_and_unfinished_status_only()
+    {
+        await _repo.SaveComicAsync(NewComic(@"D:\Comics\inlib.cbz"), TestContext.Current.CancellationToken);
+        var t = DateTime.UtcNow;
+
+        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\Comics\inlib.cbz", Status = ReadStatus.InProgress, LastReadUtc = t }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\a.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(1) }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\b.cbz", Status = ReadStatus.Completed, LastReadUtc = t.AddMinutes(2) }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\c.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(3) }, TestContext.Current.CancellationToken);
+
+        var recent = await _recents.GetRecentAsync(10, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new[] { @"E:\c.cbz", @"E:\a.cbz" }, recent.Select(r => r.FilePath));
+    }
+
+    [Fact]
+    public async Task Recent_table_keeps_only_the_newest_50()
+    {
+        var t = DateTime.UtcNow;
+        for (var i = 0; i < 60; i++)
+            await _recents.SaveAsync(new RecentFile
+            {
+                FilePath = $@"E:\{i}.cbz",
+                Status = ReadStatus.InProgress,
+                LastReadUtc = t.AddSeconds(i)
+            }, TestContext.Current.CancellationToken);
+
+        var all = await _recents.GetAllAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(50, all.Count);
+        Assert.DoesNotContain(all, f => f.FilePath == @"E:\0.cbz");
+    }
+
+    [Fact]
+    public async Task Clear_removes_everything()
+    {
+        await _recents.SaveAsync(new RecentFile { FilePath = @"E:\a.cbz", LastReadUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+        await _recents.ClearAsync(TestContext.Current.CancellationToken);
+        Assert.Empty(await _recents.GetAllAsync(TestContext.Current.CancellationToken));
+    }
 }
 
