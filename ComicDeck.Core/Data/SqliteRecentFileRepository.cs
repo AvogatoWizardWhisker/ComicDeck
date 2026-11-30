@@ -31,7 +31,7 @@ namespace ComicDeck.Core.Data
             else await _db.UpdateAsync(file);
 
             await _db.ExecuteAsync(
-                $"DELETE FROM RecentFile WHERE Id NOT IN (SELECT Id FROM RecentFile ORDER BY LastReadUtc DESC LIMIT{MaxRows})");
+                $"DELETE FROM RecentFile WHERE Id NOT IN (SELECT Id FROM RecentFile ORDER BY LastReadUtc DESC LIMIT {MaxRows})");
         }
 
         public async Task<IReadOnlyList<RecentFile>> GetRecentAsync(int limit, CancellationToken cancellationToken = default)

@@ -22,10 +22,10 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _recents = new SqliteRecentFileRepository(_db);
         _db = await ComicDatabase.OpenAsync(Path.Combine(_dir, "test.db"));
         _repo = new SqliteComicRepository(_db);
         _folders = new SqliteLibraryFolderRepository(_db);
+        _recents = new SqliteRecentFileRepository(_db);
     }
 
     public async ValueTask DisposeAsync()
@@ -319,9 +319,9 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
         var t = DateTime.UtcNow;
 
         await _recents.SaveAsync(new RecentFile { FilePath = @"D:\Comics\inlib.cbz", Status = ReadStatus.InProgress, LastReadUtc = t }, TestContext.Current.CancellationToken);
-        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\a.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(1) }, TestContext.Current.CancellationToken);
-        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\b.cbz", Status = ReadStatus.Completed, LastReadUtc = t.AddMinutes(2) }, TestContext.Current.CancellationToken);
-        await _recents.SaveAsync(new RecentFile { FilePath = @"D:\c.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(3) }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"E:\a.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(1) }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"E:\b.cbz", Status = ReadStatus.Completed, LastReadUtc = t.AddMinutes(2) }, TestContext.Current.CancellationToken);
+        await _recents.SaveAsync(new RecentFile { FilePath = @"E:\c.cbz", Status = ReadStatus.InProgress, LastReadUtc = t.AddMinutes(3) }, TestContext.Current.CancellationToken);
 
         var recent = await _recents.GetRecentAsync(10, TestContext.Current.CancellationToken);
 
