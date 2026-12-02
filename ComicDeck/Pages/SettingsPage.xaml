@@ -5,217 +5,140 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls"
     xmlns:models="using:ComicDeck.Core.Models">
 
     <ScrollViewer>
-        <StackPanel Padding="24,16,24,24" Spacing="12">
-            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" />
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Personalization"/>
+        <StackPanel Padding="24,16,24,24" Spacing="4">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="Settings" 
+                       Margin="0,0,0,8"/>
 
-            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                <Expander.Header>
-                    <Grid Padding="0,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE790;" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="App theme" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.ThemeText, Mode=OneWay}"
-                       VerticalAlignment="Center" Opacity="0.8" />
-                    </Grid>
-                </Expander.Header>
+            <!-- Personalization -->
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Personalization" Margin="1,26,0,4"/>
+            <controls:SettingsCard Header="App theme" Description="Choose how ComicDeck looks.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;"/>
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="ThemeBox" MinWidth="180" SelectionChanged="Theme_Changed">
+                    <ComboBoxItem Content="Light" Tag="Light"/>
+                    <ComboBoxItem Content="Dark" Tag="Dark"/>
+                    <ComboBoxItem Content="Use system theme" Tag="Default"/>
+                </ComboBox>
+            </controls:SettingsCard>
 
-                <StackPanel Spacing="4">
-                    <RadioButton x:Name="LightRadio" GroupName="Theme" Content="Light"
-                     Tag="Light" Checked="Theme_Checked" />
-                    <RadioButton x:Name="DarkRadio" GroupName="Theme" Content="Dark"
-                     Tag="Dark" Checked="Theme_Checked" />
-                    <RadioButton x:Name="SystemRadio" GroupName="Theme" Content="Use system setting"
-                     Tag="Default" Checked="Theme_Checked" />
-                </StackPanel>
-            </Expander>
-
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Reader" Margin="0,12,0,0"/>
-
-            <Grid Padding="16,12" RowSpacing="12" ColumnSpacing="16" CornerRadius="4"
-                  Background="{ThemeResource LayerFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Default page fit"/>
-                    <TextBlock Opacity="0.7" Style="{StaticResource CaptionTextBlockStyle}"
-                               Text="Used for comics you haven't customized."/>
-                </StackPanel>
-                <ComboBox x:Name="FitDefaultBox" Grid.Column="2"
-                          SelectionChanged="FitDefault_Changed">
+            <!-- Reader -->
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Reader" Margin="1,24,0,1"/>
+            <controls:SettingsCard Header="Default page fit"
+                                   Description="sed for comices you haven't customized.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7C3;"/>
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="FitDefaultBox" MinWidth="160" SelectionChanged="FitDefault_Changed">
                     <ComboBoxItem Content="Fit page"/>
                     <ComboBoxItem Content="Fit width"/>
-                    <ComboBoxItem Content="Fit Height"/>
+                    <ComboBoxItem Content="Fit height"/>
                     <ComboBoxItem Content="Original size"/>
                 </ComboBox>
+            </controls:SettingsCard>
+            <controls:SettingsCard Header="Two pages by default"
+                                   Description="Show spreads side by side when a comic is opened.">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE89A;"/>
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="DoubleDefaultSwitch" OnContent="" OffContent=""
+                              Toggled="DoubleDefault_Toggled"/>
+            </controls:SettingsCard>
+            <TextBlock Opacity="0.7" TextWrapping="Wrap" Margin="1,4,0,0"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       Text="Changes you make whie reading apply to that comic only. Direction comes from the comic's metadata unless you flip it."/>
 
-                <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                    <TextBlock Text="Two pages by default"/>
-                    <TextBlock Text="Show spreads side by side when a comic is opened."
-                               Opacity="0.7" Style="{StaticResource CaptionTextBlockStyle}"/>
-                </StackPanel>
-                <ToggleSwitch x:Name="DoubleDefaultSwitch" Grid.Row="1" Grid.Column="1"
-                              OnContent="" OffContent="" Toggled="DoubleDefault_Toggled"/>
+            <!-- Library -->
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Library" Margin="1,24,0,4"/>
+            <controls:SettingsExpander Header="Library locations"
+                                       Description="Removing a folder takes its comics out of your library, with their reading progress and favorites. Your files are not deleted."
+                                       IsExpanded="True"
+                                       ItemsSource="{x:Bind ViewModel.Folders, Mode=OneWay}">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE8B7;"/>
+                </controls:SettingsExpander.HeaderIcon>
 
-                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Opacity="0.7" TextWrapping="Wrap"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Text="Changes you make while reading apply to that comic only. Direction comes from the comic's metadata unless you flip it."/>
-
-            </Grid>
-
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Library" Margin="0,12,0,0" />
-
-            <Expander
-                IsExpanded="True"
-                HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Stretch">
-                <Expander.Header>
-                    <Grid Padding="0,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <FontIcon Glyph="&#xE8B7;" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="Library locations" VerticalAlignment="Center" />
-                        <Button Grid.Column="2" Click="AddFolder_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE710;" FontSize="14" />
-                                <TextBlock Text="Add folder" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                </Expander.Header>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="No folders added yet." Opacity="0.7"
-                               Visibility="{x:Bind ViewModel.HasNoFolders, Mode=OneWay}" />
-
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Folders, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:LibraryFolder">
-                                <Grid ColumnSpacing="12" Padding="0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               Text="{x:Bind Path}" ToolTipService.ToolTip="{x:Bind Path}" />
-                                    <Button Grid.Column="1" Tag="{x:Bind}" Click="RemoveFolder_Click"
-                                            ToolTipService.ToolTip="Remove from library"
-                                            AutomationProperties.Name="Remove folder">
-                                        <FontIcon Glyph="&#xE711;" FontSize="14" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Expander>
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Recent files" Margin="0,12,0,0" />
-
-            <Grid Padding="16,12" ColumnSpacing="16" CornerRadius="4"
-                  Background="{ThemeResource LayerFillColorDefaultBrush}"
-                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <FontIcon Glyph="&#xE81C;" VerticalAlignment="Center" />
-
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Manage recent files" />
-                    <TextBlock Opacity="0.7" TextWrapping="Wrap"
-                   Style="{StaticResource CaptionTextBlockStyle}"
-                   Text="Comics opened from outside your library are remembered on Home. Clearing forgets them. Your files and library are not affected." />
-                </StackPanel>
-
-                <Button x:Name="ClearRecentButton" Grid.Column="2" Content="Clear recent comics" Click="ClearRecent_Click"
-                        VerticalAlignment="Center" />
-            </Grid>
-
-            <TeachingTip x:Name="ClearedTip"
-                         Target="{x:Bind ClearRecentButton}"
-                         Title="Recent files cleared"
-                         Subtitle="Your files and library were not affected"
-                         PreferredPlacement="Bottom"
-                         IsLightDismissEnabled="True">
-                <TeachingTip.IconSource>
-                    <FontIconSource Glyph="&#xE73E;"/>
-                </TeachingTip.IconSource>
-                
-            </TeachingTip>
-
-            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap" Opacity="0.8" />
-            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" Margin="0,12,0,0" />
-
-            <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                <Expander.Header>
-                    <Grid Padding="0,12" ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE946;" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock Text="ComicDeck" />
-                            <TextBlock Text="{x:Bind Copyright}" Opacity="0.7"
-                           Style="{StaticResource CaptionTextBlockStyle}" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="2" Text="{x:Bind VersionText}"
-                       VerticalAlignment="Center" Opacity="0.8" />
-                    </Grid>
-                </Expander.Header>
-
-                <StackPanel Spacing="16">
-                    <StackPanel Spacing="4">
-                        <HyperlinkButton Padding="1" Content="Source code"
-                             NavigateUri="https://github.com/AvogatoWizardWhisker/ComicDeck" />
+                <Button Click="AddFolder_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="16"/>
+                        <TextBlock Text="Add folder"/>
                     </StackPanel>
+                </Button>
 
-                    <StackPanel Spacing="4">
-                        <HyperlinkButton Padding="0" Content="Third-party notices" Click="ThirdPartyNotices_Click"/>
-                    </StackPanel>
+                <controls:SettingsExpander.ItemTemplate>
+                    <DataTemplate x:DataType="models:LibraryFolder">
+                        <controls:SettingsCard Header="{x:Bind Path}">
+                            <Button Tag="{x:Bind}" Click="RemoveFolder_Click"
+                                    ToolTipService.ToolTip="Remove from library"
+                                    AutomationProperties.Name="Remove folder">
+                                <FontIcon Glyph="&#xE711;" FontSize="16"/>
+                            </Button>
+                        </controls:SettingsCard>
+                    </DataTemplate>
+                </controls:SettingsExpander.ItemTemplate>
+            </controls:SettingsExpander>
+            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                       Opacity="0.8" Margin="1,4,0,0"/>
 
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Open source libraries" />
-                        <HyperlinkButton Padding="0" Content=".NET Community Toolkit (MVVM Toolkit)"
-                             NavigateUri="https://github.com/CommunityToolkit/dotnet" />
-                        <HyperlinkButton Padding="0" Content="Microsoft.Extensions.DependencyInjection"
-                             NavigateUri="https://www.nuget.org/packages/Microsoft.Extensions.DependencyInjection/" />
-                        <HyperlinkButton Padding="0" Content="SharpCompress"
-                             NavigateUri="https://github.com/adamhathcock/sharpcompress" />
-                        <HyperlinkButton Padding="0" Content="sqlite-net"
-                             NavigateUri="https://github.com/praeclarum/sqlite-net" />
-                        <HyperlinkButton Padding="0" Content="SQLitePCLRaw"
-                             NavigateUri="https://github.com/ericsink/SQLitePCL.raw" />
-                        <HyperlinkButton Padding="0" Content="Windows App SDK"
-                             NavigateUri="https://github.com/microsoft/WindowsAppSDK" />
-                        <HyperlinkButton Padding="0" Content="WinUI 3"
-                             NavigateUri="https://github.com/microsoft/microsoft-ui-xaml" />
-                    </StackPanel>
+            <controls:SettingsCard Header="Manage recent files"
+                                   Description="Comics opened from outside your library are remembered on Home. Clearing forgets them. Your files and library are not affected">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE81C;"/>
+                </controls:SettingsCard.HeaderIcon>
+                <StackPanel>
+                    <Button x:Name="ClearRecentButton" Content="Clear recent comics" Click="ClearRecent_Click"/>
+                    <TeachingTip x:Name="ClearedTip"
+                                 Target="{x:Bind ClearRecentButton}"
+                                 Title="Recent files cleared"
+                                 Subtitle="Your files and library were not affected."
+                                 PreferredPlacement="Bottom"
+                                 IsLightDismissEnabled="True">
+                        <TeachingTip.IconSource>
+                            <FontIconSource Glyph="&#xE73E;"/>
+                        </TeachingTip.IconSource>
+                    </TeachingTip>
                 </StackPanel>
-            </Expander>
+            </controls:SettingsCard>
+
+            <!-- About -->
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="About" Margin="1,24,0,4"/>
+            <controls:SettingsExpander Header="ComicDeck" Description="{x:Bind Copyright}">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE946;"/>
+                </controls:SettingsExpander.HeaderIcon>
+                <TextBlock Text="{x:Bind VersionText}" Opacity="0.8"/>
+
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard Header="Source code">
+                        <HyperlinkButton Content="github.com/AvogatoWizardWhisker/ComicDeck"
+                                         NavigateUri="https://github.com/AvogatoWizardWhisker/ComicDeck"/>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard Header="Third-party notices" IsClickEnabled="True"
+                                           Click="ThirdPartyNotices_Click">
+                        <controls:SettingsCard.ActionIcon>
+                            <FontIcon Glyph="&#xE8A7;"/>
+                        </controls:SettingsCard.ActionIcon>
+                    </controls:SettingsCard>
+
+                    <controls:SettingsCard Header="Open source libraries" ContentAlignment="Vertical">
+                        <controls:WrapPanel>
+                            <HyperlinkButton Width="260" Content=".NET Community Toolkit (MVVM Toolkit)" NavigateUri="https://github.com/CommunityToolkit/dotnet" />
+                            <HyperlinkButton Width="260" Content="Windows Community Toolkit" NavigateUri="https://github.com/CommunityToolkit/Windows" />
+                            <HyperlinkButton Width="260" Content="Microsoft.Extensions.DependencyInjection" NavigateUri="https://github.com/dotnet/runtime" />
+                            <HyperlinkButton Width="260" Content="SharpCompress" NavigateUri="https://github.com/adamhathcock/sharpcompress" />
+                            <HyperlinkButton Width="260" Content="sqlite-net" NavigateUri="https://github.com/praeclarum/sqlite-net" />
+                            <HyperlinkButton Width="260" Content="SQLitePCLRaw" NavigateUri="https://github.com/ericsink/SQLitePCL.raw" />
+                            <HyperlinkButton Width="260" Content="Windows App SDK" NavigateUri="https://github.com/microsoft/WindowsAppSDK" />
+                            <HyperlinkButton Width="260" Content="WinUI 3" NavigateUri="https://github.com/microsoft/microsoft-ui-xaml" />
+                        </controls:WrapPanel>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
         </StackPanel>
     </ScrollViewer>
 </Page>

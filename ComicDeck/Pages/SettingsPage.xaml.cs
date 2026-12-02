@@ -19,13 +19,13 @@ namespace ComicDeck.Pages
         {
             InitializeComponent();
 
-            _loadingTheme = true; // selecting the saved option must not count as a user change
-            (ViewModel.Theme switch
+            _loadingTheme = true;   // selecting the saved option must not count as a user change
+            ThemeBox.SelectedIndex = ViewModel.Theme switch
             {
-                ElementTheme.Light => LightRadio,
-                ElementTheme.Dark => DarkRadio,
-                _ => SystemRadio
-            }).IsChecked = true;
+                ElementTheme.Light => 0,
+                ElementTheme.Dark => 1,
+                _ => 2
+            };
             _loadingTheme = false;
 
             Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -36,10 +36,10 @@ namespace ComicDeck.Pages
             _loadingReader = false;
         }
 
-        private void Theme_Checked(object sender, RoutedEventArgs e)
+        private void Theme_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_loadingTheme) return;
-            if (sender is RadioButton { Tag: string tag } && Enum.TryParse<ElementTheme>(tag, out var theme))
+            if (ThemeBox.SelectedItem is ComboBoxItem { Tag: string tag } && Enum.TryParse<ElementTheme>(tag, out var theme))
                 ViewModel.SetTheme(theme);
         }
 
