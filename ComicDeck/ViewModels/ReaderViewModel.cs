@@ -10,6 +10,7 @@ using ComicDeck.Core.Utilities;
 using ComicDeck.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Windows.Networking.NetworkOperators;
 
 namespace ComicDeck.ViewModels;
 
@@ -41,6 +42,15 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     private bool _dirty;
     private CancellationTokenSource? _saveDelay;
 
+    private readonly IReaderPrefsRepository _prefsRepo;
+    private readonly SemaphoreSlim _prefsGate = new (1, 1);
+    private ReaderPrefs? _prefs;
+    private int _prefsComicId;
+    private string _prefsPath = string.Empty;
+    private bool _metadataRightToLeft;
+
+    public bool HasCustomPrefs => _prefs is { IsEmpty: false };
+
     public ReaderViewModel(
         IComicArchiveFactory archiveFactory,
         PageImageLoader loader,
@@ -48,7 +58,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         TimeProvider time,
         IMetadataService metadata,
         ReaderSettings settings,
-        IRecentFileRepository recents)
+        IRecentFileRepository recents,
+        IReaderPrefsRepository prefsRepo)
     {
         _archiveFactory = archiveFactory;
         _loader = loader;
@@ -57,6 +68,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _metadata = metadata;
         _settings = settings;
         _recents = recents;
+        _prefsRepo = prefsRepo;
 
         Title = string.Empty;
         FitMode = settings.FitMode;
@@ -123,12 +135,11 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 
     // opening
 
-    public async Task OpenAsync(string path, int? comicId, DecodeRequest request)
+    public async Task OpenAsync(string path, int? comicId, Func<FitMode, DecodeRequest> requestFor)
     {
         Dispose();
         var token = _loadVersion;   // changes if the reader is closed while we are still opening
 
-        _request = request;
         ErrorMessage = null;
         Title = Path.GetFileNameWithoutExtension(path);
 
@@ -151,6 +162,27 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 
         _archive = archive;
         PageCount = archive.Pages.Count;
+
+        // Settings must be known before the cache is built, since two_page mode changes its size
+        _prefsComicId = comicId ?? 0;
+        _prefsPath = comicId is null ? path : string.Empty;
+
+        _metadataRightToLeft = await ReadIsRightToLeftAsync(archive);
+        if (token != _loadVersion) return;
+
+        _prefs = await LoadPrefsAsync();
+        if (token != _loadVersion) return;
+
+        var options = ReaderPrefsResolver.Resolve(
+            _prefs, _settings.FitMode, _settings.DoublePage, _metadataRightToLeft);
+
+        FitMode = options.Fit;
+        IsDoublePage = options.DoublePage;
+        IsPairingShifted = options.Shifted;
+        IsRightToLeft = options.RightToLeft;
+        _request = requestFor(options.Fit);
+        OnPropertyChanged(nameof(HasCustomPrefs));
+
         RebuildCache();
 
         var rtl = await ReadIsRightToLeftAsync(archive);
@@ -229,6 +261,39 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         }
     }
 
+    private async Task<ReaderPrefs?> LoadPrefsAsync()
+    {
+        try { return await _prefsRepo.GetAsync(_prefsComicId, _prefsPath); }
+        catch (Exception) { return null; }  // never block opening
+    }
+
+    /// <summary> Applies a change to this comic's overrides and saves it. An empty row is deleted</summary>
+    private async Task UpdatePrefsAsync(Action<ReaderPrefs> change)
+    {
+        await _prefsGate.WaitAsync();
+        try
+        {
+            var prefs = _prefs ??= new ReaderPrefs { comicId = _prefsComicId, FilePath = _prefsPath };
+            change(prefs);
+
+            if (prefs.IsEmpty)
+            {
+                if (prefs.Id != 0) await _prefsRepo.DeleteAsync(prefs.Id);
+                prefs.Id = 0;
+            }
+            else
+            {
+                await _prefsRepo.SaveAsync(prefs);
+            }
+        }
+        catch (Exception) { }   // preferences are best effort
+        finally
+        {
+            _prefsGate.Release();
+            OnPropertyChanged(nameof(HasCustomPrefs));
+        }
+    }
+
     private void RebuildCache()
     {
         _cache?.Dispose();
@@ -259,8 +324,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     public async Task SetFitModeAsync(FitMode fit, DecodeRequest request)
     {
         FitMode = fit;
-        _settings.FitMode = fit;
         _request = request;
+        await UpdatePrefsAsync(p => p.FitMode = fit);
         if (_cache is not null)
             await RedisplayAsync();
     }
@@ -269,7 +334,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     {
         if (on == IsDoublePage) return;
         IsDoublePage = on;
-        _settings.DoublePage = on;
+        await UpdatePrefsAsync(p => p.DoublePage = on);
 
         if (_cache is null) return;
         RebuildCache();
@@ -280,20 +345,53 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     {
         if (shifted == IsPairingShifted) return;
         IsPairingShifted = shifted;
+        await UpdatePrefsAsync(p => p.PairingShifted = shifted);
 
         if (_cache is null || !IsDoublePage) return;
-        await NavigateAsync(() => PlanBeforeAsync(_view.Start), track: false);
+        await NavigateAsync(() => PlanBeforeAsync(_view.Start + 1), track: false);
     }
 
     public async Task ToggleDirectionAsync()
     {
         IsRightToLeft = !IsRightToLeft;
+        var rtl = IsRightToLeft;
+        await UpdatePrefsAsync(p => p.RightToLeft = rtl);
+
         if (_cache is not null)
             await RedisplayAsync();
     }
 
     private Task RedisplayAsync() =>
         NavigateAsync(() => Task.FromResult(_view.Count == 0 ? (SpreadView?)null : _view), track: false);
+
+    // reset
+
+    ///<summary> Forgets this comic's overrides and goes back to the defaults.</summary>
+    public async Task ResetPrefsAsync(Func<FitMode, DecodeRequest> requestFor)
+    {
+        await _prefsGate.WaitAsync();
+        try
+        {
+            if (_prefs is { Id: not 0 } saved) await _prefsRepo.DeleteAsync(saved.Id);
+            _prefs = null;
+        }
+        catch (Exception) { }
+        finally { _prefsGate.Release(); }
+
+        var o = ReaderPrefsResolver.Resolve(null, _settings.FitMode, _settings.DoublePage, _metadataRightToLeft);
+        var doubleChanged = o.DoublePage != IsDoublePage;
+
+        FitMode = o.Fit;
+        IsRightToLeft = o.RightToLeft;
+        IsPairingShifted = o.Shifted;
+        IsDoublePage = o.DoublePage;
+        _request = requestFor(o.Fit);
+        OnPropertyChanged(nameof(HasCustomPrefs));
+
+        if (_cache is null) return;
+        if (doubleChanged) RebuildCache();
+        await NavigateAsync(() => PlanAtAsync(_view.Start), track: false);
+    }
 
     // planning: decide which pages form the next view
 
@@ -552,6 +650,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _saveDelay?.Cancel();
         _saveDelay = null;
         _progress = null;
+        _prefs = null;
         _recent = null;
         _dirty = false;
 

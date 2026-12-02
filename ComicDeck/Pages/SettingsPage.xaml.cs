@@ -11,6 +11,8 @@ namespace ComicDeck.Pages
     {
         public SettingsViewModel ViewModel { get; } = App.GetService<SettingsViewModel>();
 
+        private bool _loadingReader;
+
         private bool _loadingTheme;
 
         public SettingsPage()
@@ -27,6 +29,11 @@ namespace ComicDeck.Pages
             _loadingTheme = false;
 
             Loaded += async (_, _) => await ViewModel.LoadAsync();
+
+            _loadingReader = true;  // selecting the saved values must not count as user changes
+            FitDefaultBox.SelectedIndex = (int)ViewModel.DefaultFit;
+            DoubleDefaultSwitch.IsOn = ViewModel.DefaultDoublePage;
+            _loadingReader = false;
         }
 
         private void Theme_Checked(object sender, RoutedEventArgs e)
@@ -118,6 +125,16 @@ namespace ComicDeck.Pages
             ClearedTip.IsOpen = false;
         }
             
+        private void FitDefault_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingReader || FitDefaultBox.SelectedIndex < 0) return;
+            ViewModel.SetDefaultFit((FitMode)FitDefaultBox.SelectedIndex);
+        }
 
+        private void DoubleDefault_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_loadingReader) return;
+            ViewModel.SetDefaultDoublePage(DoubleDefaultSwitch.IsOn);
+        }
     }
 }

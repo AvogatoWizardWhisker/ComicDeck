@@ -37,6 +37,48 @@
                 </StackPanel>
             </Expander>
 
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Reader" Margin="0,12,0,0"/>
+
+            <Grid Padding="16,12" RowSpacing="12" ColumnSpacing="16" CornerRadius="4"
+                  Background="{ThemeResource LayerFillColorDefaultBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Default page fit"/>
+                    <TextBlock Opacity="0.7" Style="{StaticResource CaptionTextBlockStyle}"
+                               Text="Used for comics you haven't customized."/>
+                </StackPanel>
+                <ComboBox x:Name="FitDefaultBox" Grid.Column="2"
+                          SelectionChanged="FitDefault_Changed">
+                    <ComboBoxItem Content="Fit page"/>
+                    <ComboBoxItem Content="Fit width"/>
+                    <ComboBoxItem Content="Fit Height"/>
+                    <ComboBoxItem Content="Original size"/>
+                </ComboBox>
+
+                <StackPanel Grid.Row="1" VerticalAlignment="Center">
+                    <TextBlock Text="Two pages by default"/>
+                    <TextBlock Text="Show spreads side by side when a comic is opened."
+                               Opacity="0.7" Style="{StaticResource CaptionTextBlockStyle}"/>
+                </StackPanel>
+                <ToggleSwitch x:Name="DoubleDefaultSwitch" Grid.Row="1" Grid.Column="1"
+                              OnContent="" OffContent="" Toggled="DoubleDefault_Toggled"/>
+
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Opacity="0.7" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Text="Changes you make while reading apply to that comic only. Direction comes from the comic's metadata unless you flip it."/>
+
+            </Grid>
+
             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Library" Margin="0,12,0,0" />
 
             <Expander

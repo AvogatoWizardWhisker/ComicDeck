@@ -56,6 +56,7 @@ namespace ComicDeck.Core.Data
                     // int only so inlining them is safe and avoids building parameter lists
                     var ids = string.Join(',', chunk);
                     conn.Execute($"DELETE FROM ReadingProgress WHERE ComicId IN ({ids})");
+                    conn.Execute($"DELETE FROM ReaderPrefs WHERE ComicId IN ({ids})");
                     conn.Execute($"DELETE FROM Comic WHERE Id IN ({ids})");
                 }
             });

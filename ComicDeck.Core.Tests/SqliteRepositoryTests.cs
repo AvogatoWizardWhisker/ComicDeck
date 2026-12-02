@@ -19,10 +19,11 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     private SqliteComicRepository _repo = null!;
     private SqliteLibraryFolderRepository _folders = null!;
     private SqliteRecentFileRepository _recents = null!;
-
+    private SqliteReaderPrefsRepository _prefsRepo = null!;
     public async ValueTask InitializeAsync()
     {
         _db = await ComicDatabase.OpenAsync(Path.Combine(_dir, "test.db"));
+        _prefsRepo = new SqliteReaderPrefsRepository(_db);
         _repo = new SqliteComicRepository(_db);
         _folders = new SqliteLibraryFolderRepository(_db);
         _recents = new SqliteRecentFileRepository(_db);
@@ -352,6 +353,48 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
         await _recents.SaveAsync(new RecentFile { FilePath = @"E:\a.cbz", LastReadUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
         await _recents.ClearAsync(TestContext.Current.CancellationToken);
         Assert.Empty(await _recents.GetAllAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Prefs_round_trip_with_nulls_and_seperate_keys()
+    {
+        var library = new ReaderPrefs { comicId = 7, FitMode = FitMode.FitWidth, RightToLeft = true };
+        var outside = new ReaderPrefs { FilePath = @"E:\a.cbz", DoublePage = true };
+        await _prefsRepo.SaveAsync(library, TestContext.Current.CancellationToken);
+        await _prefsRepo.SaveAsync(outside, TestContext.Current.CancellationToken);
+
+        var a = await _prefsRepo.GetAsync(7, "", TestContext.Current.CancellationToken);
+        Assert.Equal(FitMode.FitWidth, a!.FitMode);
+        Assert.True(a.RightToLeft);
+        Assert.Null(a.DoublePage);
+
+        var b = await _prefsRepo.GetAsync(0, @"e:\A.CBZ", TestContext.Current.CancellationToken);
+        Assert.True(b!.DoublePage);
+        Assert.Null(b.FitMode);
+    }
+
+    [Fact]
+    public async Task Removing_a_comic_removes_its_portal()
+    {
+        var comic = NewComic(@"D:\Comics\a.cbz");
+        await _repo.SaveComicAsync(comic, TestContext.Current.CancellationToken);
+        await _prefsRepo.SaveAsync(new ReaderPrefs { comicId = comic.Id, DoublePage = true }, TestContext.Current.CancellationToken);
+
+        await _repo.RemoveComicsAsync(new[] { comic.Id }, TestContext.Current.CancellationToken);
+
+        Assert.Null(await _prefsRepo.GetAsync(comic.Id, "", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Clearing_file_prefs_keeps_library_prefs()
+    {
+        await _prefsRepo.SaveAsync(new ReaderPrefs { comicId = 3, DoublePage =  true }, TestContext.Current.CancellationToken);
+        await _prefsRepo.SaveAsync(new ReaderPrefs { FilePath = @"E:\x.cbz", DoublePage = true }, TestContext.Current.CancellationToken);
+
+        await _prefsRepo.ClearForFilesAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(await _prefsRepo.GetAsync(3, "", TestContext.Current.CancellationToken));
+        Assert.Null(await _prefsRepo.GetAsync(0, @"E:\x.cbz", TestContext.Current.CancellationToken));
     }
 }
 

@@ -45,8 +45,12 @@ namespace ComicDeck.Core.Data
                 await connection.CreateTableAsync<ReadingProgress>(flags);
                 await connection.CreateTableAsync<LibraryFolder>(flags);
                 await connection.CreateTableAsync<RecentFile>(flags);
+                await connection.CreateTableAsync<ReaderPrefs>(flags);
                 await connection.ExecuteAsync(
                     "CREATE UNIQUE INDEX IF NOT EXISTS ux_recent_path ON RecentFile(FilePath COLLATE NOCASE)");
+
+                await connection.ExecuteAsync(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_prefs_key ON ReaderPrefs(ComicId, FilePath COLLATE NOCASE)");
 
                 await connection.ExecuteAsync(
                "CREATE UNIQUE INDEX IF NOT EXISTS ux_comic_path ON Comic(FilePath COLLATE NOCASE)");

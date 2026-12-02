@@ -109,6 +109,7 @@ namespace ComicDeck
             services.AddSingleton(TimeProvider.System);
             services.AddSingleton<LibraryScanner, LibraryScanner>();
             services.AddSingleton<IRecentFileRepository, SqliteRecentFileRepository>();
+            services.AddSingleton<IReaderPrefsRepository, SqliteReaderPrefsRepository>();
 
             //App services
             services.AddSingleton<PageImageLoader>();
