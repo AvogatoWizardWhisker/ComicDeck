@@ -211,8 +211,14 @@ namespace ComicDeck.Pages
                 case VirtualKey.F:
                     await SetFitAsync((FitMode)(((int)ViewModel.FitMode + 1) % 4));
                     break;
+                case VirtualKey.S:
+                    await ViewModel.SetPairingShiftAsync(!ViewModel.IsPairingShifted);
+                    break;
             }
         }
+
+        private async void Shift_Click(object sender, RoutedEventArgs e) =>
+            await ViewModel.SetPairingShiftAsync(ShiftToggle.IsChecked == true);
 
         // mouse
 

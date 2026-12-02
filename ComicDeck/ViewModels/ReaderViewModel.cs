@@ -15,7 +15,7 @@ namespace ComicDeck.ViewModels;
 
 public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 {
-    private const bool CoverAlone = true;
+    private bool CoverAlone => !IsPairingShifted;
     private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1.5);
 
     private readonly IComicArchiveFactory _archiveFactory;
@@ -103,6 +103,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool IsDoublePage { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPairingShifted { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DirectionText))]
@@ -271,6 +274,15 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         if (_cache is null) return;
         RebuildCache();
         await NavigateAsync(() => PlanAtAsync(_view.Start), track: false);
+    }
+
+    public async Task SetPairingShiftAsync(bool shifted)
+    {
+        if (shifted == IsPairingShifted) return;
+        IsPairingShifted = shifted;
+
+        if (_cache is null || !IsDoublePage) return;
+        await NavigateAsync(() => PlanBeforeAsync(_view.Start), track: false);
     }
 
     public async Task ToggleDirectionAsync()
@@ -553,6 +565,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         LeftImage = null;
         RightImage = null;
         IsSpread = false;
+        IsPairingShifted = false;
         PageCount = 0;
         CurrentIndex = 0;
         ViewSize = 1;

@@ -20,10 +20,11 @@ public static class SpreadPlanner
     /// </summary>
     public static SpreadView ViewBefore(int start, int pageCount, bool doublePage, bool coverAlone, Func<int, bool> isLandscape)
     {
-        if (start <= 1) return new(0, 1);
+        if (start <= 0) return new(0, 1);
 
         var previous = start - 1;
         if (!doublePage || isLandscape(previous)) return new(previous, 1);
+        if (previous == 0) return new(0, 1);
 
         var candidate = start - 2;
         return ViewAt(candidate, pageCount, doublePage, coverAlone, isLandscape).Count == 2
