@@ -71,11 +71,17 @@ namespace ComicDeck.Pages
 
         private async void ReaderPage_Loaded(object sender, RoutedEventArgs e)
         {
-            if (_launch is null || _opened) return;
+           if (_launch is null || _opened) return;
             _opened = true;
+            
+            await ViewModel.OpenAsync(_launch.Path, _launch.ComicId, fit => CurrentRequest(fit));
+            UpdateFitChecks();
+        }
 
-            await ViewModel.OpenAsync(_launch.Path, _launch.ComicId, CurrentRequest());
-            _hideTimer.Start();   // the overlay gets out of the way a few seconds after opening
+        private async void ResetPrefs_Click(object sender, RoutedEventArgs e)
+        {
+            await ViewModel.ResetPrefsAsync(fit => CurrentRequest(fit));
+            UpdateFitChecks();
         }
 
         // sizing and layout

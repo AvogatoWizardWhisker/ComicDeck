@@ -11,8 +11,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ILibraryFolderRepository _folders;
     private readonly IComicRepository _comics;
     private readonly IRecentFileRepository _recents;
-
-    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent)
+    private readonly IReaderPrefsRepository _readerPrefs;
+    private readonly ReaderSettings _readerSettings;
+    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent, ReaderSettings readerSettings, IReaderPrefsRepository readerPrefs)
     {
         _folders = folders;
         _comics = comics;
@@ -20,6 +21,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         Status = string.Empty;
         _themeService = themeService;
         _recents = recent;
+        _readerSettings = readerSettings;
+        _readerPrefs = readerPrefs;
     }
 
     private readonly ThemeService _themeService;
@@ -39,6 +42,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(Theme));
         OnPropertyChanged(nameof(ThemeText));
     }
+
+    public FitMode DefaultFit => _readerSettings.FitMode;
+    public bool DefaultDoublePage => _readerSettings.DoublePage;
+
+    public void SetDefaultFit(FitMode fit) => _readerSettings.FitMode = fit;
+    public void SetDefaultDoublePage(bool on) => _readerSettings.DoublePage = on;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoFolders))]
@@ -79,6 +88,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public async Task ClearRecentAsync()
     {
-        Status = "Recent files cleared.";
+        await _recents.ClearAsync();
+        await _readerPrefs.ClearForFilesAsync();
     }
 }
