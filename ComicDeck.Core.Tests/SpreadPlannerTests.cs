@@ -78,5 +78,20 @@ namespace ComicDeck.Core.Tests
             Assert.Equal(DecodeRequest.Unlimited, DecodeRequest.ForFit(FitMode.OriginalSize, 1000, 700, 1.0));
 
         }
+
+        [Fact]
+        public void Shifted_pairing_pairs_the_cover_with_page_two()
+        {
+            Assert.Equal(new SpreadView(0, 2), At(0, cover:false));
+            Assert.Equal(new SpreadView(2, 2), At(2, cover: false));
+        }
+
+        [Fact]
+        public void Going_back_with_a_shifted_pairing_keeps_the_pairs()
+        {
+            Assert.Equal(new SpreadView(0, 2), Before(2, cover:false));
+            Assert.Equal(new SpreadView(2, 2), Before(4, cover: false));
+            Assert.Equal(new SpreadView(0, 1), Before(1, cover: false));
+        }
     }
 }

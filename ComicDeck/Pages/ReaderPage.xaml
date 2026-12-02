@@ -20,6 +20,7 @@
         <KeyboardAccelerator Key="D" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="R" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="F" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="S" Invoked="OnAccelerator"/>
     </Page.KeyboardAccelerators>
     
     <Grid Background="#111111" RequestedTheme="Dark">
@@ -80,7 +81,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Button Click="Back_Click" AutomationProperties.Name="Back">
+            <Button Click="Back_Click" ToolTipService.ToolTip="Back to library (Esc)" AutomationProperties.Name="Back">
                 <FontIcon Glyph="&#xE72B;"/>
             </Button>
 
@@ -88,7 +89,7 @@
                        Text="{x:Bind ViewModel.Title, Mode=OneWay}"/>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                <DropDownButton Content="Fit">
+                <DropDownButton Content="Fit" ToolTipService.ToolTip="Page fit mode (F cycles)">
                     <DropDownButton.Flyout>
                         <MenuFlyout>
                             <RadioMenuFlyoutItem x:Name="FitPageItem" Text="Fit page" Tag="FitPage"
@@ -105,21 +106,33 @@
 
                 <ToggleButton x:Name="DoubleToggle"
                               IsChecked="{x:Bind ViewModel.IsDoublePage, Mode=OneWay}"
-                              Click="Double_Click">
+                              Click="Double_Click"
+                              ToolTipService.ToolTip="Show two pages side by side (D)">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE89A;" FontSize="18"/>
                         <TextBlock Text="Two Pages"/>
                     </StackPanel>
                 </ToggleButton>
 
-                <Button Click="Direction_Click">
+                <ToggleButton x:Name="ShiftToggle"
+                              IsChecked="{x:Bind ViewModel.IsPairingShifted, Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.IsDoublePage, Mode=OneWay}"
+                              ToolTipService.ToolTip="Shift page pairing (S)"
+                              Click="Shift_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8AB;" FontSize="16"/>
+                        <TextBlock Text="Shift pages"/>
+                    </StackPanel>
+                </ToggleButton>
+
+                <Button Click="Direction_Click" ToolTipService.ToolTip="Reading Direction (R)">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="{x:Bind ViewModel.DirectionGlyph, Mode=OneWay}" FontSize="18"/>
                         <TextBlock Text="{x:Bind ViewModel.DirectionText, Mode=OneWay}"/>
                     </StackPanel>
                  </Button>
 
-                <Button Click="Fullscreen_Click">
+                <Button Click="Fullscreen_Click" ToolTipService.ToolTip="Fullscreen (F11)">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon Glyph="&#xE740;" FontSize="18"/>
                         <TextBlock Text="Fullscreen"/>
