@@ -35,6 +35,8 @@ namespace ComicDeck.Pages
         private ReaderRequest? _launch;
         private bool _opened;
         private bool _syncingSlider;
+        private bool _overBars, _flyoutOpen, _overlayArmed;
+        private Point _lastPointer;
 
         public ReaderPage()
         {
@@ -45,7 +47,10 @@ namespace ComicDeck.Pages
             ViewModel.PropertyChanged += OnViewModelPropertyChanged;
 
             _tapTimer.Tick += (_, _) => { _tapTimer.Stop(); ToggleOverlay(); };
-            _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); SetOverlayVisible(false); };
+            _hideTimer.Tick += (_, _) => { _hideTimer.Stop(); HideOverlay(); };
+
+            RootPage.AddHandler(UIElement.PointerMovedEvent,
+                new PointerEventHandler(RootPage_PointerMoved), handledEventsToo: true);
 
             UpdateFitChecks();
         }
@@ -76,6 +81,9 @@ namespace ComicDeck.Pages
             
             await ViewModel.OpenAsync(_launch.Path, _launch.ComicId, fit => CurrentRequest(fit));
             UpdateFitChecks();
+
+            _overlayArmed = true;   // page changes while opening must not hide the bars
+            RestartHideTimer();
         }
 
         private async void ResetPrefs_Click(object sender, RoutedEventArgs e)
@@ -400,8 +408,15 @@ namespace ComicDeck.Pages
 
         private void ToggleOverlay()
         {
-            _hideTimer.Stop();
-            SetOverlayVisible(TopBar.Visibility != Visibility.Visible);
+            if (TopBar.Visibility == Visibility.Visible)
+            {
+                _hideTimer.Stop();
+                SetOverlayVisible(false);
+            }
+            else
+            {
+                ShowOverlay();
+            }
         }
 
         private void SetOverlayVisible(bool visible)
@@ -452,10 +467,63 @@ namespace ComicDeck.Pages
             OriginalItem.IsChecked = ViewModel.FitMode == FitMode.OriginalSize;
         }
 
+        private void RestartHideTimer()
+        {
+            _hideTimer.Stop();
+            _hideTimer.Start();
+        }
+
+        private void ShowOverlay()
+        {
+            SetOverlayVisible(true);
+            RestartHideTimer();
+        }
+
+        private void HideOverlay()
+        {
+            if (_overBars || _flyoutOpen)
+            {
+                RestartHideTimer(); // still in use: check again later
+                return;
+            }
+            _hideTimer.Stop();
+            SetOverlayVisible(false);
+        }
+
+        private void RootPage_PointerMoved(object sender, PointerRoutedEventArgs e)
+        {
+            if (_panning) return;
+
+            var p = e.GetCurrentPoint(RootPage).Position;
+            if (Math.Abs(p.X - _lastPointer.X) + Math.Abs(p.Y - _lastPointer.Y) < 6) return;
+            _lastPointer = p;
+
+            ShowOverlay();
+        }
+
+        private void Bars_PointerEntered(object sender, PointerRoutedEventArgs e) => _overBars = true;
+
+        private void Bars_PointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            _overBars = false;
+            RestartHideTimer();
+        }
+
+        private void Flyout_Opened(object sender, object e) => _flyoutOpen = true;
+
+        private void Flyout_Closed(object sender, object e)
+        {
+            _flyoutOpen = false;
+            RestartHideTimer();
+        }
+
         // page slider
 
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if(e.PropertyName == nameof(ReaderViewModel.CurrentIndex) && _overlayArmed)
+                HideOverlay();
+
             if (e.PropertyName is nameof(ReaderViewModel.CurrentIndex)
                 or nameof(ReaderViewModel.PageCount)
                 or nameof(ReaderViewModel.IsRightToLeft))
