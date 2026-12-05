@@ -23,7 +23,7 @@
         <KeyboardAccelerator Key="S" Invoked="OnAccelerator"/>
     </Page.KeyboardAccelerators>
     
-    <Grid Background="#111111" RequestedTheme="Dark">
+    <Grid x:Name="RootPage" Background="#111111" RequestedTheme="Dark">
 
         <ScrollViewer
             x:Name="Scroller"
@@ -74,7 +74,8 @@
             Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
             Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"/>
 
-        <Grid x:Name="TopBar" VerticalAlignment="Top" Padding="12,8" ColumnSpacing="12" Background="#CC111111" RequestedTheme="Dark">
+        <Grid x:Name="TopBar" VerticalAlignment="Top" Padding="12,8" ColumnSpacing="12" Background="#CC111111" RequestedTheme="Dark"
+              PointerEntered="Bars_PointerEntered" PointerExited="Bars_PointerExited">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -91,7 +92,7 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                 <DropDownButton Content="Fit" ToolTipService.ToolTip="Page fit mode (F cycles)">
                     <DropDownButton.Flyout>
-                        <MenuFlyout>
+                        <MenuFlyout Opened="Flyout_Opened" Closed="Flyout_Closed">
                             <RadioMenuFlyoutItem x:Name="FitPageItem" Text="Fit page" Tag="FitPage"
                                                  GroupName="Fit" Click="Fit_Click"/>
                             <RadioMenuFlyoutItem x:Name="FitWidthItem" Text="Fit width" Tag="FitWidth"
@@ -151,7 +152,8 @@
         </Grid>
 
         <Grid x:Name="BottomBar" VerticalAlignment="Bottom" Padding="16,8" ColumnSpacing="12"
-              Background="#CC111111" RequestedTheme="Dark">
+              Background="#CC111111" RequestedTheme="Dark"
+              PointerEntered="Bars_PointerEntered" PointerExited="Bars_PointerExited">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
