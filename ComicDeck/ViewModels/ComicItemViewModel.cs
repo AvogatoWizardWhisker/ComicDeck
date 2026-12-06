@@ -85,8 +85,9 @@ namespace ComicDeck.ViewModels
         public void ApplyFavorite(bool isFavorite)
         {
             _item.IsFavorite = isFavorite;
-            OnPropertyChanged(nameof(isFavorite));
+            OnPropertyChanged(nameof(IsFavorite));
             OnPropertyChanged(nameof(FavoriteMenuText));
+            OnPropertyChanged(nameof(FavoriteMenuGlyph));
         }
 
         public string ToolTipText
