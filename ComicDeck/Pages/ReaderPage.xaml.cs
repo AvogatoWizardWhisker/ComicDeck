@@ -333,12 +333,26 @@ namespace ComicDeck.Pages
 
         private async void Scroller_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
         {
-            // Ctrl+wheel is zoom and Shift+wheel is horizontal scroll: leave both to the ScrollViewer.
-            if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control) ||
-                e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift)) return;
+            // Ctrl + wheel is zoom: leave both to the ScrollViewer.
+            if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control)) return;
 
             var props = e.GetCurrentPoint(Scroller).Properties;
             if (props.IsHorizontalMouseWheel || props.MouseWheelDelta == 0) return;
+
+            // Shift + wheel: Scroll sideways. Only when the page is wider than the window (zoomed in)
+            if (e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift))
+            {
+                e.Handled = true;
+                if (Scroller.ScrollableWidth <= 0) return;  // nothing to scroll: ignore, never turn the page
+
+                const double sidewaysPerNotch = 100;
+                var sideways = props.MouseWheelDelta / 120.0 * sidewaysPerNotch;
+
+                // Wheel down moves right, wheel up moves left.
+                var targetX = Math.Clamp(Scroller.HorizontalOffset - sideways, 0, Scroller.ScrollableWidth);
+                Scroller.ChangeView(targetX, null, null, disableAnimation: true);
+                return;
+            }
 
             e.Handled = true;   // the ScrollViewer must not scroll on its own
 
