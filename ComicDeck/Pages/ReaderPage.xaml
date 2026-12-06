@@ -21,6 +21,7 @@
         <KeyboardAccelerator Key="R" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="F" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="S" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="F1" Invoked="OnAccelerator"/>
     </Page.KeyboardAccelerators>
     
     <Grid x:Name="RootPage" Background="#111111" RequestedTheme="Dark">
@@ -147,6 +148,10 @@
                         <FontIcon Glyph="&#xE740;" FontSize="18"/>
                         <TextBlock Text="Fullscreen"/>
                     </StackPanel>
+                </Button>
+                <Button Click="Help_Click" ToolTipService.ToolTip="Keyboard shorcuts (? or F1)"
+                        AutomationProperties.Name="Keyboard shortcuts">
+                    <FontIcon Glyph="&#xE897;" FontSize="16"/>
                 </Button>
             </StackPanel>
         </Grid>
