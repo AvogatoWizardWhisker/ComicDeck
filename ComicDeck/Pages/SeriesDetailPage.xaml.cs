@@ -82,5 +82,11 @@ namespace ComicDeck.Pages
 
         private async void MarkAllUnread_Click(object sender, RoutedEventArgs e) =>
             await ViewModel.SetAllReadAsync(false);
+
+        private async void Favorite_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.Tag is ComicItemViewModel comic)
+                await ViewModel.ToggleFavoriteAsync(comic);
+        }
     }
 }

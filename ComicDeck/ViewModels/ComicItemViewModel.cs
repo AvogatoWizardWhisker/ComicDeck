@@ -39,6 +39,8 @@ namespace ComicDeck.ViewModels
 
         public double ProgressPercent => _item.PageCount > 1 ? 100.0 * _item.CurrentPage / (_item.PageCount - 1) : 0;
 
+        public bool CanFavorite => _item.Id > 0;
+
         [ObservableProperty]
         public partial ImageSource? Cover { get; set; }
 
@@ -85,8 +87,9 @@ namespace ComicDeck.ViewModels
         public void ApplyFavorite(bool isFavorite)
         {
             _item.IsFavorite = isFavorite;
-            OnPropertyChanged(nameof(isFavorite));
+            OnPropertyChanged(nameof(IsFavorite));
             OnPropertyChanged(nameof(FavoriteMenuText));
+            OnPropertyChanged(nameof(FavoriteMenuGlyph));
         }
 
         public string ToolTipText
