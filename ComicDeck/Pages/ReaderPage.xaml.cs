@@ -52,6 +52,9 @@ namespace ComicDeck.Pages
             RootPage.AddHandler(UIElement.PointerMovedEvent,
                 new PointerEventHandler(RootPage_PointerMoved), handledEventsToo: true);
 
+            RootPage.AddHandler(UIElement.KeyDownEvent,
+                new KeyEventHandler(RootPage_KeyDown), handledEventsToo: true);
+
             UpdateFitChecks();
         }
 
@@ -228,11 +231,100 @@ namespace ComicDeck.Pages
                 case VirtualKey.S:
                     await ViewModel.SetPairingShiftAsync(!ViewModel.IsPairingShifted);
                     break;
+                case VirtualKey.F1:
+                    await ShowHelpAsync();
+                    break;
             }
         }
 
         private async void Shift_Click(object sender, RoutedEventArgs e) =>
             await ViewModel.SetPairingShiftAsync(ShiftToggle.IsChecked == true);
+
+        private bool _helpOpen;
+
+        private async void Help_Click(object sender, RoutedEventArgs e) => await ShowHelpAsync();
+
+        private async Task ShowHelpAsync()
+        {
+            if (_helpOpen) return;
+            _helpOpen = true;
+            try
+            {
+                var rows = new (string Keys, string Action)[]
+                {
+                    ("Left / Right",            "Scroll, then turn the page (reversed for right-to-left)"),
+                    ("Up / Down",               "Scroll, then previous / next page"),
+                    ("Space, Page Down",        "Scroll a screen, then next page"),
+                    ("Page Up",                 "Scroll back a screen, then previous page"),
+                    ("Home / End",              "First / Last page"),
+                    ("Mouse wheel",             "Scroll, then turn the page at the edge"),
+                    ("Click left / right",      "Previous / next page"),
+                    ("Double-click centre",     "Zoom in or out"),
+                    ("Ctrl + wheel",            "Zoom"),
+                    ("Drag",                    "Pan a zoomed page"),
+                    ("D",                       "Two pages on / off"),
+                    ("S",                       "Shift page pairing"),
+                    ("R",                       "Reading direction"),
+                    ("F",                       "Cycle page fit"),
+                    ("F11",                     "Fullscreen"),
+                    ("Esc",                     "Leave fullscreen, then back to the library"),
+                    ("? or F1",                 "This help"),
+                };
+
+                var grid = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                for (var i = 0; i < rows.Length; i++)
+                {
+                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                    var keys = new TextBlock
+                    {
+                        Text = rows[i].Keys,
+                        FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Code"),
+                        FontWeight = Microsoft.UI.Text.FontWeights.Normal
+                    };
+                    var action = new TextBlock { Text = rows[i].Action, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
+
+                    Grid.SetRow(keys, i);
+                    Grid.SetRow(action, i);
+                    Grid.SetColumn(action, 1);
+                    grid.Children.Add(keys);
+                    grid.Children.Add(action);
+                }
+
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = "Keyboard shortcuts",
+                    CloseButtonText = "Close",
+                    DefaultButton = ContentDialogButton.Close,
+                    Content = new ScrollViewer { MaxHeight = 480, Content = grid }
+                };
+
+                ShowOverlay();  // keep the bars up while the dialog is open
+                await dialog.ShowAsync();
+            }
+            finally
+            {
+                _helpOpen = false;
+            }
+        }
+
+        private async void RootPage_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            //  191 is the "/" key on US layout, so Shift+/ gives "?"
+            if ((int)e.Key != 191) return;
+
+            var shift = InputKeyboardSource
+                .GetKeyStateForCurrentThread(VirtualKey.Shift)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (!shift) return;
+
+            e.Handled = true;
+            await ShowHelpAsync();
+        }
 
         // mouse
 
@@ -507,6 +599,11 @@ namespace ComicDeck.Pages
         {
             _overBars = false;
             RestartHideTimer();
+        }
+
+        private void KeyboardAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+        {
+
         }
 
         private void Flyout_Opened(object sender, object e) => _flyoutOpen = true;
