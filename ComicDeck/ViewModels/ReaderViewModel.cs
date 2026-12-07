@@ -185,10 +185,6 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 
         RebuildCache();
 
-        var rtl = await ReadIsRightToLeftAsync(archive);
-        if (token != _loadVersion) return;
-        IsRightToLeft = rtl;
-
         var start = 0;
         if (comicId is int id)
         {
@@ -273,7 +269,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         await _prefsGate.WaitAsync();
         try
         {
-            var prefs = _prefs ??= new ReaderPrefs { comicId = _prefsComicId, FilePath = _prefsPath };
+            var prefs = _prefs ??= new ReaderPrefs { ComicId = _prefsComicId, FilePath = _prefsPath };
             change(prefs);
 
             if (prefs.IsEmpty)
