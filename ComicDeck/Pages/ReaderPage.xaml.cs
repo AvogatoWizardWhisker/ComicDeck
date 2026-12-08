@@ -38,6 +38,7 @@ namespace ComicDeck.Pages
         private bool _overBars, _flyoutOpen, _overlayArmed;
         private Point _lastPointer;
 
+        private bool _noteOpen;
         public ReaderPage()
         {
             InitializeComponent();
@@ -184,6 +185,7 @@ namespace ComicDeck.Pages
 
         private async void OnAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
         {
+            if (_noteOpen || FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
             args.Handled = true;
             switch (sender.Key)
             {
@@ -234,6 +236,89 @@ namespace ComicDeck.Pages
                 case VirtualKey.F1:
                     await ShowHelpAsync();
                     break;
+                case VirtualKey.B:
+                    await ViewModel.ToggleBookmarkAsync();
+                    ShowOverlay();  // so the toggle state is visible
+                    break;
+                case VirtualKey.N:
+                    await EditNoteAsync(ViewModel.BookmarkTargetPage);
+                    break;
+            }
+        }
+
+        private async void Bookmark_Click(object sender, RoutedEventArgs e) =>
+            await ViewModel.ToggleBookmarkAsync();
+
+        private async void Bookmark_ItemClick(object sender, ItemClickEventArgs e)
+        {
+            if (e.ClickedItem is not BookmarkItem bookmark) return;
+            BookmarksFlyout.Hide();
+                await ViewModel.GoToAsync(bookmark.PageIndex);
+        }
+
+        private async void AddNote_Click(object sender, RoutedEventArgs e)
+        {
+            BookmarksFlyout.Hide();
+            await EditNoteAsync(ViewModel.BookmarkTargetPage);
+        }
+
+        private async void EditNote_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.Tag is not BookmarkItem bookmark) return;
+            BookmarksFlyout.Hide();
+            await EditNoteAsync(bookmark.PageIndex);
+        }
+
+        private async void DeleteBookmark_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.Tag is BookmarkItem bookmark)
+                await ViewModel.DeleteBookmarkAsync(bookmark);
+        }
+
+        private async Task EditNoteAsync(int pageIndex)
+        {
+            if (_noteOpen) return;
+            _noteOpen = true;
+            try
+            {
+                var existing = ViewModel.HasBookmarkAt(pageIndex);
+                var box = new TextBox
+                {
+                    AcceptsReturn = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    MaxLength = 500,
+                    MinHeight = 100,
+                    PlaceholderText = "Write a note for this page",
+                    Text = ViewModel.NoteAt(pageIndex) ?? string.Empty
+                };
+
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = $"Note for page {pageIndex + 1}",
+                    Content = box,
+                    PrimaryButtonText = "Save",
+                    SecondaryButtonText = existing ? "Remove note" : string.Empty,
+                    CloseButtonText = "Cancel",
+                    DefaultButton = ContentDialogButton.Primary
+                };
+
+                ShowOverlay();
+                var result = await dialog.ShowAsync();
+
+                if (result == ContentDialogResult.Primary)
+                {
+                    if (existing || !string.IsNullOrWhiteSpace(box.Text))   // empty text on a new page does nothing
+                        await ViewModel.SetNoteAsync(pageIndex, box.Text);
+                }
+                else if (result == ContentDialogResult.Secondary)
+                {
+                    await ViewModel.SetNoteAsync(pageIndex, null);  // clears the note, keeps the bookmark
+                }
+            }
+            finally
+            {
+                _noteOpen = false;
             }
         }
 
@@ -263,6 +348,8 @@ namespace ComicDeck.Pages
                     ("Ctrl + wheel",            "Zoom"),
                     ("Drag",                    "Pan a zoomed page"),
                     ("D",                       "Two pages on / off"),
+                    ("B",                       "Bookmark this page"),
+                    ("N",                       "Add or edit a note on this page"),
                     ("S",                       "Shift page pairing"),
                     ("R",                       "Reading direction"),
                     ("F",                       "Cycle page fit"),
@@ -314,6 +401,8 @@ namespace ComicDeck.Pages
 
         private async void RootPage_KeyDown(object sender, KeyRoutedEventArgs e)
         {
+            if (_noteOpen) return;
+
             //  191 is the "/" key on US layout, so Shift+/ gives "?"
             if ((int)e.Key != 191) return;
 
