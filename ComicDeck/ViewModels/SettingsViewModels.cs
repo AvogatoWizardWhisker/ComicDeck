@@ -13,7 +13,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IRecentFileRepository _recents;
     private readonly IReaderPrefsRepository _readerPrefs;
     private readonly ReaderSettings _readerSettings;
-    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent, ReaderSettings readerSettings, IReaderPrefsRepository readerPrefs)
+    private readonly IBookmarkRepository _bookmarks;
+    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent, ReaderSettings readerSettings, IReaderPrefsRepository readerPrefs, IBookmarkRepository bookmarks)
     {
         _folders = folders;
         _comics = comics;
@@ -23,6 +24,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _recents = recent;
         _readerSettings = readerSettings;
         _readerPrefs = readerPrefs;
+        _bookmarks = bookmarks;
     }
 
     private readonly ThemeService _themeService;
@@ -90,5 +92,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         await _recents.ClearAsync();
         await _readerPrefs.ClearForFilesAsync();
+        await _bookmarks.ClearForFilesAsync();
     }
 }

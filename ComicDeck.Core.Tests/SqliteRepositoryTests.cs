@@ -20,9 +20,11 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     private SqliteLibraryFolderRepository _folders = null!;
     private SqliteRecentFileRepository _recents = null!;
     private SqliteReaderPrefsRepository _prefsRepo = null!;
+    private SqliteBookmarkRepository _bookmarks = null!;
     public async ValueTask InitializeAsync()
     {
         _db = await ComicDatabase.OpenAsync(Path.Combine(_dir, "test.db"));
+        _bookmarks = new SqliteBookmarkRepository(_db);
         _prefsRepo = new SqliteReaderPrefsRepository(_db);
         _repo = new SqliteComicRepository(_db);
         _folders = new SqliteLibraryFolderRepository(_db);
@@ -358,7 +360,7 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task Prefs_round_trip_with_nulls_and_seperate_keys()
     {
-        var library = new ReaderPrefs { comicId = 7, FitMode = FitMode.FitWidth, RightToLeft = true };
+        var library = new ReaderPrefs { ComicId = 7, FitMode = FitMode.FitWidth, RightToLeft = true };
         var outside = new ReaderPrefs { FilePath = @"E:\a.cbz", DoublePage = true };
         await _prefsRepo.SaveAsync(library, TestContext.Current.CancellationToken);
         await _prefsRepo.SaveAsync(outside, TestContext.Current.CancellationToken);
@@ -378,7 +380,7 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     {
         var comic = NewComic(@"D:\Comics\a.cbz");
         await _repo.SaveComicAsync(comic, TestContext.Current.CancellationToken);
-        await _prefsRepo.SaveAsync(new ReaderPrefs { comicId = comic.Id, DoublePage = true }, TestContext.Current.CancellationToken);
+        await _prefsRepo.SaveAsync(new ReaderPrefs { ComicId = comic.Id, DoublePage = true }, TestContext.Current.CancellationToken);
 
         await _repo.RemoveComicsAsync(new[] { comic.Id }, TestContext.Current.CancellationToken);
 
@@ -388,13 +390,57 @@ public sealed class SqliteRepositoryTests : IAsyncLifetime
     [Fact]
     public async Task Clearing_file_prefs_keeps_library_prefs()
     {
-        await _prefsRepo.SaveAsync(new ReaderPrefs { comicId = 3, DoublePage =  true }, TestContext.Current.CancellationToken);
+        await _prefsRepo.SaveAsync(new ReaderPrefs { ComicId = 3, DoublePage =  true }, TestContext.Current.CancellationToken);
         await _prefsRepo.SaveAsync(new ReaderPrefs { FilePath = @"E:\x.cbz", DoublePage = true }, TestContext.Current.CancellationToken);
 
         await _prefsRepo.ClearForFilesAsync(TestContext.Current.CancellationToken);
 
         Assert.NotNull(await _prefsRepo.GetAsync(3, "", TestContext.Current.CancellationToken));
         Assert.Null(await _prefsRepo.GetAsync(0, @"E:\x.cbz", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Bookmarks_round_trips_in_page_order_with_notes()
+    {
+        await _bookmarks.SaveAsync(new Bookmark { ComicId = 5, PageIndex = 9, Note = "twist", CreatedUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+        await _bookmarks.SaveAsync(new Bookmark { ComicId = 5, PageIndex = 2, CreatedUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+        await _bookmarks.SaveAsync(new Bookmark { FilePath = @"E:\a.cbz", PageIndex = 1, CreatedUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+
+        var library = await _bookmarks.GetAsync(5, "", TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { 2, 9 }, library.Select(b => b.PageIndex));
+        Assert.Equal("twist", library[1].Note);
+        Assert.Null(library[0].Note);
+
+        Assert.Single(await _bookmarks.GetAsync(0, @"e:\A.CBZ", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Updating_a_bookmark_keeps_one_row_per_page()
+    {
+        var b = new Bookmark { ComicId = 5, PageIndex = 3, CreatedUtc = DateTime.UtcNow };
+        await _bookmarks.SaveAsync(b, TestContext.Current.CancellationToken);
+        b.Note = "edited";
+        await _bookmarks.SaveAsync(b, TestContext.Current.CancellationToken);
+
+        var all = await _bookmarks.GetAsync(5, "", TestContext.Current.CancellationToken);
+        Assert.Equal("edited", Assert.Single(all).Note);
+    }
+
+    [Fact]
+    public async Task Removing_a_comic_removes_its_bookmarks_and_clear_keeps_library_ones()
+    {
+        var comic = NewComic(@"D:\Comics\a.cbz");
+        await _repo.SaveComicAsync(comic, TestContext.Current.CancellationToken);
+        await _bookmarks.SaveAsync(new Bookmark { ComicId = comic.Id, PageIndex = 1, CreatedUtc= DateTime.UtcNow }, TestContext.Current.CancellationToken);
+        await _bookmarks.SaveAsync(new Bookmark { ComicId = 99, PageIndex = 1, CreatedUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+        await _bookmarks.SaveAsync(new Bookmark { FilePath = @"E:\x.cbz", PageIndex = 1, CreatedUtc = DateTime.UtcNow }, TestContext.Current.CancellationToken);
+
+        await _repo.RemoveComicsAsync([comic.Id], TestContext.Current.CancellationToken);
+        await _bookmarks.ClearForFilesAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(await _bookmarks.GetAsync(comic.Id, "", TestContext.Current.CancellationToken));
+        Assert.Empty(await _bookmarks.GetAsync(0, @"E:\x.cbz", TestContext.Current.CancellationToken));
+        Assert.Single(await _bookmarks.GetAsync(99, "", TestContext.Current.CancellationToken));
     }
 }
 

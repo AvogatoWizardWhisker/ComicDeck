@@ -58,6 +58,7 @@ namespace ComicDeck.Core.Data
                     conn.Execute($"DELETE FROM ReadingProgress WHERE ComicId IN ({ids})");
                     conn.Execute($"DELETE FROM ReaderPrefs WHERE ComicId IN ({ids})");
                     conn.Execute($"DELETE FROM Comic WHERE Id IN ({ids})");
+                    conn.Execute($"DELETE FROM Bookmark WHERE ComicId IN ({ids})");
                 }
             });
         }

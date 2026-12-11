@@ -3,6 +3,7 @@
     x:Class="ComicDeck.Pages.ReaderPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ComicDeck.ViewModels"
     KeyboardAcceleratorPlacementMode="Hidden">
 
     <Page.KeyboardAccelerators>
@@ -22,6 +23,8 @@
         <KeyboardAccelerator Key="F" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="S" Invoked="OnAccelerator"/>
         <KeyboardAccelerator Key="F1" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="B" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="N" Invoked="OnAccelerator"/>
     </Page.KeyboardAccelerators>
     
     <Grid x:Name="RootPage" Background="#111111" RequestedTheme="Dark">
@@ -142,6 +145,82 @@
                         <TextBlock Text="{x:Bind ViewModel.DirectionText, Mode=OneWay}"/>
                     </StackPanel>
                  </Button>
+
+                <Button x:Name="BookmarkToggle" Click="Bookmark_Click"
+                        ToolTipService.ToolTip="Bookmark this page (B)"
+                        AutomationProperties.Name="Bookmark this page">
+                    <FontIcon Glyph="{x:Bind ViewModel.BookmarkGlyph, Mode=OneWay}" FontSize="16"/>
+                </Button>
+
+                <Button ToolTipService.ToolTip="Bookmarks and notes"
+                        AutomationProperties.Name="Bookmarks and notes">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8FD;" FontSize="16"/>
+                        <TextBlock Text="{x:Bind ViewModel.BookmarkCount, Mode=OneWay}"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout x:Name="BookmarksFlyout" Placement="Bottom" Opened="Flyout_Opened" Closed="Flyout_Closed">
+                            <StackPanel Width="340" Spacing="8">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Bookmarks" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                               VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Click="AddNote_Click" ToolTipService.ToolTip="Note on this page (N)">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon Glyph="&#xE70F;" FontSize="14"/>
+                                            <TextBlock Text="Note on this page"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                                           Text="No bookmarks yet. Press B to bookmark a page."
+                                           Visibility="{x:Bind ViewModel.HasNoBookmarks, Mode=OneWay}"/>
+
+                                <ListView ItemsSource="{x:Bind ViewModel.Bookmarks}" MaxHeight="320"
+                                          SelectionMode="None" IsItemClickEnabled="True"
+                                          ItemClick="Bookmark_Click"
+                                          Visibility="{x:Bind ViewModel.HasBookmarks, Mode=OneWay}">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BookmarkItem">
+                                            <Grid ColumnSpacing="8" Padding="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{x:Bind PageText}" Style="{StaticResource BodyTextBlockStyle}"/>
+                                                    <TextBlock Text="{x:Bind NoteText}" TextWrapping="Wrap" MaxLines="3"
+                                                               TextTrimming="CharacterEllipsis" Opacity="0.8"
+                                                               Visibility="{x:Bind HasNote}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Tag="{x:Bind}" Click="EditNote_Click"
+                                                        ToolTipService.ToolTip="Edit note" AutomationProperties.Name="Edit note">
+                                                    <FontIcon Glyph="&#xE70F;" FontSize="14"/>
+                                                </Button>
+                                                <Button Grid.Column="2" ToolTipService.ToolTip="Delete bookmark" AutomationProperties.Name="Delete bookmark">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="14"/>
+                                                    <Button.Flyout>
+                                                        <Flyout>
+                                                            <StackPanel Spacing="8">
+                                                                <TextBlock Text="Delete this bookmark?"/>
+                                                                <Button Content="Delete" Tag="{x:Bind}" Click="DeleteBookmark_Click"        Style="{StaticResource AccentButtonStyle}"/>
+                                                            </StackPanel>
+                                                        </Flyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
 
                 <Button Click="Fullscreen_Click" ToolTipService.ToolTip="Fullscreen (F11)">
                     <StackPanel Orientation="Horizontal" Spacing="8">

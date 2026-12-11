@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ComicDeck.Core.Archives;
@@ -10,7 +11,6 @@ using ComicDeck.Core.Utilities;
 using ComicDeck.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
-using Windows.Networking.NetworkOperators;
 
 namespace ComicDeck.ViewModels;
 
@@ -51,6 +51,23 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
 
     public bool HasCustomPrefs => _prefs is { IsEmpty: false };
 
+    private readonly IBookmarkRepository _bookmarkRepo;
+    private readonly SemaphoreSlim _bookmarkGate = new(1, 1);
+
+    public ObservableCollection<BookmarkItem> Bookmarks { get; } = new();
+
+    public bool IsPageBookmarked => FindBookmarkInView() is not null;
+    public string BookmarkGlyph => IsPageBookmarked ? "\uE735" : "\uE734";   // filled / outline star
+    public int BookmarkCount => Bookmarks.Count;
+    public bool HasBookmarks => Bookmarks.Count > 0;
+    public bool HasNoBookmarks => Bookmarks.Count == 0;
+
+    ///<summary> The page a bookmark actuin applies to: an existing bookmark in the view, else in the first page. </summary>
+    public int BookmarkTargetPage => FindBookmarkInView()?.PageIndex ?? CurrentIndex;
+
+    public string? NoteAt(int page) => Bookmarks.FirstOrDefault(b => b.PageIndex == page)?.Note;
+    public bool HasBookmarkAt(int page) => Bookmarks.Any(b => b.PageIndex == page);
+
     public ReaderViewModel(
         IComicArchiveFactory archiveFactory,
         PageImageLoader loader,
@@ -59,7 +76,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         IMetadataService metadata,
         ReaderSettings settings,
         IRecentFileRepository recents,
-        IReaderPrefsRepository prefsRepo)
+        IReaderPrefsRepository prefsRepo,
+        IBookmarkRepository bookmarkRepo)
     {
         _archiveFactory = archiveFactory;
         _loader = loader;
@@ -69,6 +87,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _settings = settings;
         _recents = recents;
         _prefsRepo = prefsRepo;
+        _bookmarkRepo = bookmarkRepo;
 
         Title = string.Empty;
         FitMode = settings.FitMode;
@@ -95,10 +114,14 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BookmarkGlyph))]
+    [NotifyPropertyChangedFor(nameof(IsPageBookmarked))]
     [NotifyPropertyChangedFor(nameof(PageText))]
     public partial int CurrentIndex { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BookmarkGlyph))]
+    [NotifyPropertyChangedFor(nameof(IsPageBookmarked))]
     [NotifyPropertyChangedFor(nameof(PageText))]
     public partial int ViewSize { get; set; }
 
@@ -173,6 +196,9 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _prefs = await LoadPrefsAsync();
         if (token != _loadVersion) return;
 
+        await LoadBookmarksAsync();
+        if (token != _loadVersion) return;
+
         var options = ReaderPrefsResolver.Resolve(
             _prefs, _settings.FitMode, _settings.DoublePage, _metadataRightToLeft);
 
@@ -184,10 +210,6 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasCustomPrefs));
 
         RebuildCache();
-
-        var rtl = await ReadIsRightToLeftAsync(archive);
-        if (token != _loadVersion) return;
-        IsRightToLeft = rtl;
 
         var start = 0;
         if (comicId is int id)
@@ -273,7 +295,7 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         await _prefsGate.WaitAsync();
         try
         {
-            var prefs = _prefs ??= new ReaderPrefs { comicId = _prefsComicId, FilePath = _prefsPath };
+            var prefs = _prefs ??= new ReaderPrefs { ComicId = _prefsComicId, FilePath = _prefsPath };
             change(prefs);
 
             if (prefs.IsEmpty)
@@ -299,6 +321,125 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _cache?.Dispose();
         // Two pages on screen need a slightly wider window around the current one.
         _cache = _archive is null ? null : new PageCache(_archive, _loader, IsDoublePage ? 3 : 2);
+    }
+
+    // bookmarks
+
+    private BookmarkItem? FindBookmarkInView() =>
+        Bookmarks.FirstOrDefault(b => b.PageIndex >= CurrentIndex
+        && b.PageIndex < CurrentIndex + Math.Max(ViewSize, 1));
+
+    private void NotifyBookmarksChanged()
+    {
+        OnPropertyChanged(nameof(BookmarkGlyph));
+        OnPropertyChanged(nameof(IsPageBookmarked));
+        OnPropertyChanged(nameof(BookmarkCount));
+        OnPropertyChanged(nameof(HasBookmarks));
+        OnPropertyChanged(nameof(HasNoBookmarks));
+    }
+
+    private async Task LoadBookmarksAsync()
+    {
+        Bookmarks.Clear();
+        try
+        {
+            var rows = await _bookmarkRepo.GetAsync(_prefsComicId, _prefsPath);
+            foreach (var row in rows.Where(r => r.PageIndex < PageCount).OrderBy(r => r.PageIndex))
+                Bookmarks.Add(new BookmarkItem(row));   // pages beyond the file's length are ignored
+        }
+        catch (Exception) { }   // never block opening
+        NotifyBookmarksChanged();
+    }
+
+    private void InsertSorted(BookmarkItem item)
+    {
+        var i = 0;
+        while (i < Bookmarks.Count && Bookmarks[i].PageIndex < item.PageIndex) i++;
+        Bookmarks.Insert(i, item);
+    }
+
+    private async Task AddCoreAsync(int page, string? note)
+    {
+        var bookmark = new Bookmark
+        {
+            ComicId = _prefsComicId,
+            FilePath = _prefsPath,
+            PageIndex = page,
+            Note = note,
+            CreatedUtc = _time.GetUtcNow().UtcDateTime
+        };
+        await _bookmarkRepo.SaveAsync(bookmark);
+        InsertSorted(new BookmarkItem(bookmark));
+    }
+
+    ///<summary> Adds a bookmark on the current view, or removes the one that is there. </summary>
+    public async Task ToggleBookmarkAsync()
+    {
+        if (_cache is null) return;
+
+        await _bookmarkGate.WaitAsync();
+        try
+        {
+            if (FindBookmarkInView() is { } existing)
+            {
+                await _bookmarkRepo.DeleteAsync(existing.Id);
+                Bookmarks.Remove(existing);
+            }
+            else
+            {
+                await AddCoreAsync(CurrentIndex, null);
+            }
+        }
+        catch (Exception) { }   // bookmarks are best effort
+        finally
+        {
+            _bookmarkGate.Release();
+            NotifyBookmarksChanged();
+        }
+    }
+
+    ///<summary> sets the note for a page, creating the bookmark if needed, Empty text clears the note and keeps the bookmark. </summary>
+    public async Task SetNoteAsync(int page, string? note)
+    {
+        note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+        await _bookmarkGate.WaitAsync();
+        try
+        {
+            var existing = Bookmarks.FirstOrDefault(b => b.PageIndex == page);
+            if (existing is null)
+            {
+                await AddCoreAsync(page, note);
+            }
+            else
+            {
+                existing.Model.Note = note;
+                await _bookmarkRepo.SaveAsync(existing.Model);
+                Bookmarks[Bookmarks.IndexOf(existing)] = new BookmarkItem(existing.Model);
+            }
+        }
+        catch (Exception) { }
+        finally
+        {
+            _bookmarkGate.Release();
+            NotifyBookmarksChanged();
+        }
+    }
+
+    public async Task DeleteBookmarkAsync(BookmarkItem item)
+    {
+        await _bookmarkGate.WaitAsync();
+        try
+        {
+            await _bookmarkRepo.DeleteAsync(item.Id);
+            Bookmarks.Remove(item);
+        }
+        catch (Exception) { }
+        finally
+        {
+            _bookmarkGate.Release();
+            NotifyBookmarksChanged();
+        }
     }
 
     // commands
@@ -660,6 +801,8 @@ public sealed partial class ReaderViewModel : ObservableObject, IDisposable
         _archive = null;
 
         _landscape.Clear();
+        Bookmarks.Clear();
+        NotifyBookmarksChanged();
         _view = default;
         LeftImage = null;
         RightImage = null;

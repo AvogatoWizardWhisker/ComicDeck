@@ -10,7 +10,7 @@ namespace ComicDeck.Core.Models
         public int Id { get; set; }
 
         /// <summary> Library comic id, or 0 for a file outside the library (then FilePath is set) </summary>
-        public int comicId { get; set; }
+        public int ComicId { get; set; }
         public string FilePath { get; set; } = string.Empty;
         
         public FitMode? FitMode { get; set; }
