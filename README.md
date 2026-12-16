@@ -49,12 +49,21 @@
 | `Up` / `Down` | Scroll vertically; turns page at top/bottom edge | 
 | `Space` / `Page Down` | Advance viewport or turn to next page | 
 | `Page Up` | Scroll up or turn to previous page | 
-| `Home` / `End` | Jump to first or last page | 
+| `Mouse wheel` | Scroll, then turn the page at the edge | 
+| `Click left / right` | Previous / next page | 
+| `Double-click center` | Zoom in our out | 
+| `Ctrl + wheel` | Zoom in and out| 
+| `Shift + Wheel` | Scroll horizontally while zoomed in | 
+| `Drag` | Pan a zoomed page | 
 | `D` | Toggle Double-Page Spread mode | 
+| `B` | Bookmark the page | 
+| `N` | Add or edit a note of the page | 
+| `S` | Shift page pairing | 
 | `R` | Toggle Left-to-Right / Right-to-Left reading direction | 
 | `F` | Cycle through Fit modes | 
 | `F11` | Toggle Full-Screen mode | 
 | `Esc` | Exit Full-Screen or return to library | 
+| `?` or `F1` | Toggle Double-Page Spread mode | 
 
 ## 🏗️ Architecture & Project Structure
 
@@ -80,7 +89,6 @@ ComicDeck/
 └── ComicDeck.Core.Tests/       # xUnit v3 Test Suite
 
 ```
-
 ## 🚀 Getting Started
 
 ### Prerequisites
@@ -89,20 +97,20 @@ ComicDeck/
 
 * **SDK:** [.NET 10 SDK](https://dotnet.microsoft.com/download)
 
-* **IDE:** [Visual Studio 2022 / 2026](https://visualstudio.microsoft.com/) with the **Windows application development** workload (Windows App SDK) installed.
+* **IDE:** [Visual Studio 2022 / 2026](https://visualstudio.microsoft.com/) with the **WinUI application development** workload (Windows App SDK) installed.
 
 ### Building and Running
 
 1. **Clone the repository:**
 
-   ```bash
+   ```pwsh
    git clone https://github.com/AvogatoWizardWhisker/ComicDeck.git
    cd ComicDeck
    ```
 
 2. **Restore and build the solution:**
 
-   ```bash
+   ```pwsh
    dotnet build ComicDeck.slnx
    ```
 
@@ -111,7 +119,7 @@ ComicDeck/
 
 4. **Run the unit tests:**
 
-   ```bash
+   ```pwsh
    dotnet test ComicDeck.Core.Tests/ComicDeck.Core.Tests.csproj
    ```
 
