@@ -1,0 +1,71 @@
+name: Build and package
+
+on:
+  push:
+    tags: [ "v*" ]          # a release runs when you push a tag like v1.0.0
+  pull_request:
+    branches: [ "master" ]    # change to master if that is your default branch
+  workflow_dispatch:         # lets you run it manually from the Actions tab
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run unit tests
+        run: dotnet test ComicDeck.slnx --configuration Release
+
+  package:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        platform: [ x64, x86, ARM64 ]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Restore
+        run: msbuild ComicDeck/ComicDeck.csproj /t:Restore /p:Configuration=Release /p:Platform=${{ matrix.platform }}
+
+      - name: Decode the signing certificate
+        shell: pwsh
+        run: |
+          $bytes = [Convert]::FromBase64String("${{ secrets.BASE64_ENCODED_PFX }}")
+          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\signing.pfx", $bytes)
+
+      - name: Build the MSIX package
+        run: >
+          msbuild ComicDeck/ComicDeck.csproj
+          /p:Configuration=Release
+          /p:Platform=${{ matrix.platform }}
+          /p:GenerateAppxPackageOnBuild=true
+          /p:AppxPackageSigningEnabled=true
+          /p:PackageCertificateKeyFile="$env:RUNNER_TEMP\signing.pfx"
+          /p:PackageCertificatePassword="${{ secrets.PFX_KEY }}"
+          /p:AppxPackageDir="${{ github.workspace }}\AppPackages\${{ matrix.platform }}\"
+          /p:UapAppxPackageBuildMode=SideloadOnly
+          /p:AppxBundle=Never
+
+      - name: Remove the certificate
+        if: always()
+        shell: pwsh
+        run: Remove-Item "$env:RUNNER_TEMP\signing.pfx" -ErrorAction SilentlyContinue
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ComicDeck-${{ matrix.platform }}
+          path: AppPackages/${{ matrix.platform }}
