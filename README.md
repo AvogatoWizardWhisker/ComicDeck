@@ -135,6 +135,17 @@ ComicDeck/
 
 * [**xUnit v3**](https://xunit.net/) — Unit testing framework for `ComicDeck.Core`.
 
+## ♿ Accessibility
+
+ComicDeck supports keyboard-driven reading, configurable reading directions, single-page and two-page layouts, bookmarks, and fullscreen navigation.
+
+Press `F1` or `?` while reading to view the available
+keyboard shortcuts.
+
+For more information about accessibility features,
+limitations, and reporting issues, see
+[Accessibility](ACCESSIBILITY.md).
+
 ## 🤝 Contributing
 
 Contributions, bug reports, and feature suggestions are welcome! Feel free to open an issue or submit a pull request on GitHub.
