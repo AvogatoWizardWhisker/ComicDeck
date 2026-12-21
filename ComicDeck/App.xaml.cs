@@ -46,8 +46,12 @@ namespace ComicDeck
             var database = await ComicDatabase.OpenAsync(AppPaths.DatabasePath);
             Services = ConfigureServices(database);
 
-            _window = new MainWindow();
+            var mainWindow = new MainWindow();
+            _window = mainWindow;
             GetService<ThemeService>().Apply(_window);
+            var gamepad = GetService<GamepadService>();
+            gamepad.Attach(_window);
+            mainWindow.AttachGamepad(gamepad);
             CurrentWindow = _window;
             _window.Closed += async (_, _) => await database.DisposeAsync();
             _window.Activate();
@@ -117,6 +121,7 @@ namespace ComicDeck
             services.AddSingleton<CoverThumbnailService>();
             services.AddSingleton<ReaderSettings>();
             services.AddSingleton<ThemeService>();
+            services.AddSingleton<GamepadService>();
             
             
             // ViewModels : one per page, created each time the page is opened

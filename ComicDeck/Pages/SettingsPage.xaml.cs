@@ -28,11 +28,17 @@ namespace ComicDeck.Pages
             };
             _loadingTheme = false;
 
-            Loaded += async (_, _) => await ViewModel.LoadAsync();
+            Loaded += async (_, _) =>
+            {
+                ViewModel.SubscribeGamepad();
+                await ViewModel.LoadAsync();
+            };
+            Unloaded += (_, _) => ViewModel.UnsubscribeGamepad();
 
             _loadingReader = true;  // selecting the saved values must not count as user changes
             FitDefaultBox.SelectedIndex = (int)ViewModel.DefaultFit;
             DoubleDefaultSwitch.IsOn = ViewModel.DefaultDoublePage;
+            GamepadSwitch.IsOn = ViewModel.GamepadEnabled;
             _loadingReader = false;
         }
 
@@ -135,6 +141,12 @@ namespace ComicDeck.Pages
         {
             if (_loadingReader) return;
             ViewModel.SetDefaultDoublePage(DoubleDefaultSwitch.IsOn);
+        }
+
+        private void Gamepad_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (_loadingReader) return;
+            ViewModel.SetGamepadEnabled(GamepadSwitch.IsOn);
         }
     }
 }

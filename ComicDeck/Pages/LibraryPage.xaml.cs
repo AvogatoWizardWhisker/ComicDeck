@@ -77,6 +77,22 @@ namespace ComicDeck.Pages
         private void ShowAlphabet_Click(object sender, RoutedEventArgs e) =>
             Zoom.IsZoomedInViewActive = false;
 
+        /// <summary>Closes the alphabet jump list if it is currently active.</summary>
+        public bool TryCloseZoomedOutView()
+        {
+            if (!ViewModel.IsGrouped || Zoom.IsZoomedInViewActive) return false;
+            Zoom.IsZoomedInViewActive = true;
+            return true;
+        }
+
+        /// <summary>Opens the alphabet jump list when the library is grouped.</summary>
+        public bool TryOpenZoomedOutView()
+        {
+            if (!ViewModel.IsGrouped || !Zoom.IsZoomedInViewActive) return false;
+            Zoom.IsZoomedInViewActive = false;
+            return true;
+        }
+
         // jump list
 
         private void Zoom_ViewChangeStarted(object sender, SemanticZoomViewChangedEventArgs e)
