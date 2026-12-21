@@ -14,7 +14,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IReaderPrefsRepository _readerPrefs;
     private readonly ReaderSettings _readerSettings;
     private readonly IBookmarkRepository _bookmarks;
-    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent, ReaderSettings readerSettings, IReaderPrefsRepository readerPrefs, IBookmarkRepository bookmarks)
+    private readonly GamepadService _gamepad;
+    public SettingsViewModel(ILibraryFolderRepository folders, IComicRepository comics, ThemeService themeService, IRecentFileRepository recent, ReaderSettings readerSettings, IReaderPrefsRepository readerPrefs, IBookmarkRepository bookmarks, GamepadService gamepad)
     {
         _folders = folders;
         _comics = comics;
@@ -25,6 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _readerSettings = readerSettings;
         _readerPrefs = readerPrefs;
         _bookmarks = bookmarks;
+        _gamepad = gamepad;
     }
 
     private readonly ThemeService _themeService;
@@ -47,9 +49,35 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public FitMode DefaultFit => _readerSettings.FitMode;
     public bool DefaultDoublePage => _readerSettings.DoublePage;
+    public bool GamepadEnabled => _gamepad.IsEnabled;
+
+    public string GamepadStatus => _gamepad.ControllerCount switch
+    {
+        0 => "No controller detected. Supports Xbox, PlayStation, Switch Pro, and compatible controllers.",
+        1 => $"Connected: {_gamepad.PrimaryControllerName ?? "Game controller"}",
+        var n => $"{n} controllers connected ({_gamepad.PrimaryControllerName ?? "Game controller"})."
+    };
 
     public void SetDefaultFit(FitMode fit) => _readerSettings.FitMode = fit;
     public void SetDefaultDoublePage(bool on) => _readerSettings.DoublePage = on;
+
+    public void SetGamepadEnabled(bool on)
+    {
+        _gamepad.IsEnabled = on;
+        OnPropertyChanged(nameof(GamepadEnabled));
+    }
+
+    public void SubscribeGamepad()
+    {
+        _gamepad.ControllersChanged -= OnControllersChanged;
+        _gamepad.ControllersChanged += OnControllersChanged;
+        OnPropertyChanged(nameof(GamepadStatus));
+    }
+
+    public void UnsubscribeGamepad() => _gamepad.ControllersChanged -= OnControllersChanged;
+
+    private void OnControllersChanged(object? sender, EventArgs e) =>
+        OnPropertyChanged(nameof(GamepadStatus));
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoFolders))]

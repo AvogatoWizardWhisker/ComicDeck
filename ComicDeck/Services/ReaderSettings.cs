@@ -25,5 +25,11 @@ namespace ComicDeck.Services
             get => _values.TryGetValue(nameof(DoublePage), out var v) && v is true;
             set => _values[nameof(DoublePage)] = value;
         }
+
+        public bool GamepadEnabled
+        {
+            get => !_values.TryGetValue(nameof(GamepadEnabled), out var v) || v is not bool b || b;
+            set => _values[nameof(GamepadEnabled)] = value;
+        }
     }
 }

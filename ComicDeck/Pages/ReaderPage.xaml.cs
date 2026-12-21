@@ -14,6 +14,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.ComponentModel;
 using Windows.Foundation;
 using Windows.Foundation.Collections;
+using ComicDeck.Core.Input;
 using ComicDeck.Core.Models;
 using ComicDeck.Core.Utilities;
 using ComicDeck.ViewModels;
@@ -39,6 +40,7 @@ namespace ComicDeck.Pages
         private Point _lastPointer;
 
         private bool _noteOpen;
+        private bool _gamepadOverlayPinned;
         public ReaderPage()
         {
             InitializeComponent();
@@ -69,6 +71,7 @@ namespace ComicDeck.Pages
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
+            _gamepadOverlayPinned = false;
             _tapTimer.Stop();
             _hideTimer.Stop();
             ViewModel.DisplayChanged -= OnDisplayChanged;
@@ -246,6 +249,194 @@ namespace ComicDeck.Pages
             }
         }
 
+        // gamepad
+
+        private bool IsModalOpen =>
+            _noteOpen || _helpOpen || _flyoutOpen || GamepadUiNavigator.HasOpenPopup(XamlRoot);
+
+        private bool IsOverlayActive =>
+            _gamepadOverlayPinned && TopBar.Visibility == Visibility.Visible;
+
+        public void HandleGamepadDirection(GamepadDirection direction, bool fromDpad)
+        {
+            if (IsModalOpen)
+            {
+                GamepadUiNavigator.MoveFocus(XamlRoot, direction);
+                return;
+            }
+
+            if (IsOverlayActive)
+            {
+                GamepadUiNavigator.MoveFocus(XamlRoot, direction);
+                RestartHideTimer();
+                return;
+            }
+
+            // Left stick drives smooth analog panning in HandleGamepadAxes; only D-pad steps pages.
+            if (!fromDpad) return;
+
+            _ = direction switch
+            {
+                GamepadDirection.Down => AdvanceAsync(forward: true, fraction: 0.15),
+                GamepadDirection.Up => AdvanceAsync(forward: false, fraction: 0.15),
+                GamepadDirection.Right => AdvanceAsync(forward: !ViewModel.IsRightToLeft, fraction: 0.15),
+                GamepadDirection.Left => AdvanceAsync(forward: ViewModel.IsRightToLeft, fraction: 0.15),
+                _ => Task.CompletedTask
+            };
+        }
+
+        public async void HandleGamepadButton(GamepadButton button)
+        {
+            if (IsModalOpen)
+            {
+                switch (button)
+                {
+                    case GamepadButton.A:
+                        GamepadUiNavigator.ActivateFocused(XamlRoot);
+                        break;
+                    case GamepadButton.B:
+                        GamepadUiNavigator.CloseTopPopup(XamlRoot);
+                        break;
+                }
+                return;
+            }
+
+            if (IsOverlayActive && button == GamepadButton.A)
+            {
+                GamepadUiNavigator.ActivateFocused(XamlRoot);
+                RestartHideTimer();
+                return;
+            }
+
+            switch (button)
+            {
+                case GamepadButton.A:
+                    await AdvanceAsync(forward: true);
+                    break;
+                case GamepadButton.B:
+                    if (Shell?.IsFullScreen == true) Shell.SetFullScreen(false);
+                    else if (TopBar.Visibility == Visibility.Visible)
+                    {
+                        _gamepadOverlayPinned = false;
+                        _hideTimer.Stop();
+                        SetOverlayVisible(false);
+                    }
+                    else GoBack();
+                    break;
+                case GamepadButton.X:
+                    await ViewModel.ToggleBookmarkAsync();
+                    ShowOverlay();
+                    break;
+                case GamepadButton.Y:
+                    await ViewModel.SetDoublePageAsync(!ViewModel.IsDoublePage);
+                    break;
+                case GamepadButton.LeftShoulder:
+                    await ViewModel.PreviousAsync();
+                    break;
+                case GamepadButton.RightShoulder:
+                    await ViewModel.NextAsync();
+                    break;
+                case GamepadButton.LeftThumbstick:
+                    await SetFitAsync((FitMode)(((int)ViewModel.FitMode + 1) % 4));
+                    break;
+                case GamepadButton.RightThumbstick:
+                    ToggleCenterZoom();
+                    break;
+                case GamepadButton.View:
+                    if (TopBar.Visibility == Visibility.Visible && _gamepadOverlayPinned)
+                    {
+                        _gamepadOverlayPinned = false;
+                        _hideTimer.Stop();
+                        SetOverlayVisible(false);
+                    }
+                    else
+                    {
+                        _gamepadOverlayPinned = true;
+                        ShowOverlay();
+                        GamepadUiNavigator.FocusFirst(TopBar);
+                    }
+                    break;
+                case GamepadButton.Menu:
+                    ToggleFullscreen();
+                    break;
+            }
+        }
+
+        public void HandleGamepadAxes(GamepadSnapshot snapshot, double deltaSeconds)
+        {
+            if (IsModalOpen || IsOverlayActive)
+            {
+                if (snapshot.RightX != 0 || snapshot.RightY != 0)
+                {
+                    const double uiScrollSpeed = 900.0;
+                    GamepadUiNavigator.ScrollActive(
+                        XamlRoot,
+                        snapshot.RightX * uiScrollSpeed * deltaSeconds,
+                        -snapshot.RightY * uiScrollSpeed * deltaSeconds);
+                }
+                return;
+            }
+
+            // Smooth analog panning from either stick (supports one-handed couch reading).
+            var panX = Math.Abs(snapshot.LeftX) >= Math.Abs(snapshot.RightX) ? snapshot.LeftX : snapshot.RightX;
+            var panY = Math.Abs(snapshot.LeftY) >= Math.Abs(snapshot.RightY) ? snapshot.LeftY : snapshot.RightY;
+
+            // Smooth exponential zoom from triggers (RT zooms in, LT zooms out), anchored at viewport center.
+            var zoomAxis = snapshot.RightTrigger - snapshot.LeftTrigger;
+            if (Math.Abs(zoomAxis) > 0.01 && Scroller.ViewportWidth > 0 && Scroller.ViewportHeight > 0)
+            {
+                const double zoomRate = 1.4;
+                var currentZoom = Scroller.ZoomFactor;
+                var targetZoom = (float)Math.Clamp(
+                    currentZoom * Math.Exp(zoomAxis * zoomRate * deltaSeconds),
+                    Scroller.MinZoomFactor,
+                    Scroller.MaxZoomFactor);
+
+                if (Math.Abs(targetZoom - currentZoom) > 0.001f)
+                {
+                    var centerX = Scroller.ViewportWidth / 2.0;
+                    var centerY = Scroller.ViewportHeight / 2.0;
+                    var contentX = (Scroller.HorizontalOffset + centerX) / currentZoom;
+                    var contentY = (Scroller.VerticalOffset + centerY) / currentZoom;
+                    Scroller.ChangeView(
+                        contentX * targetZoom - centerX,
+                        contentY * targetZoom - centerY,
+                        targetZoom,
+                        disableAnimation: true);
+                }
+            }
+
+            if (panX != 0 || panY != 0)
+            {
+                const double panSpeed = 950.0;
+                var targetX = Scroller.ScrollableWidth > 0
+                    ? Math.Clamp(Scroller.HorizontalOffset + panX * panSpeed * deltaSeconds, 0, Scroller.ScrollableWidth)
+                    : (double?)null;
+                var targetY = Scroller.ScrollableHeight > 0
+                    ? Math.Clamp(Scroller.VerticalOffset - panY * panSpeed * deltaSeconds, 0, Scroller.ScrollableHeight)
+                    : (double?)null;
+
+                if (targetX.HasValue || targetY.HasValue)
+                    Scroller.ChangeView(targetX, targetY, null, disableAnimation: true);
+            }
+        }
+
+        private void ToggleCenterZoom()
+        {
+            if (Scroller.ZoomFactor > 1.05f)
+            {
+                Scroller.ChangeView(null, null, 1f);
+                return;
+            }
+
+            var centerX = Scroller.ViewportWidth / 2.0;
+            var centerY = Scroller.ViewportHeight / 2.0;
+            var zoom = (float)DoubleTapZoom;
+            var contentX = (Scroller.HorizontalOffset + centerX) / Scroller.ZoomFactor;
+            var contentY = (Scroller.VerticalOffset + centerY) / Scroller.ZoomFactor;
+            Scroller.ChangeView(contentX * zoom - centerX, contentY * zoom - centerY, zoom);
+        }
+
         private async void Bookmark_Click(object sender, RoutedEventArgs e) =>
             await ViewModel.ToggleBookmarkAsync();
 
@@ -358,36 +549,40 @@ namespace ComicDeck.Pages
                     ("? or F1",                 "This help"),
                 };
 
-                var grid = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var grid = BuildShortcutGrid(rows);
 
-                for (var i = 0; i < rows.Length; i++)
+                var controllerRows = new (string Keys, string Action)[]
                 {
-                    grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    ("D-pad Left / Right",      "Scroll, then turn the page (reversed for right-to-left)"),
+                    ("D-pad Up / Down",         "Scroll, then previous / next page"),
+                    ("Left / Right stick",      "Smooth pan and scroll"),
+                    ("LT / RT",                 "Zoom out / in"),
+                    ("LB / RB",                 "Previous / next page"),
+                    ("A (Cross)",               "Scroll a screen, then next page (or select toolbar button)"),
+                    ("B (Circle)",              "Leave fullscreen, close toolbar, then back to library"),
+                    ("X (Square)",              "Bookmark this page"),
+                    ("Y (Triangle)",            "Two pages on / off"),
+                    ("L3 / R3",                 "Cycle page fit / toggle zoom"),
+                    ("View / Share",            "Show or hide toolbar"),
+                    ("Menu / Options",          "Fullscreen"),
+                };
 
-                    var keys = new TextBlock
-                    {
-                        Text = rows[i].Keys,
-                        FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Code"),
-                        FontWeight = Microsoft.UI.Text.FontWeights.Normal
-                    };
-                    var action = new TextBlock { Text = rows[i].Action, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
-
-                    Grid.SetRow(keys, i);
-                    Grid.SetRow(action, i);
-                    Grid.SetColumn(action, 1);
-                    grid.Children.Add(keys);
-                    grid.Children.Add(action);
-                }
+                var panel = new StackPanel { Spacing = 16 };
+                panel.Children.Add(grid);
+                panel.Children.Add(new TextBlock
+                {
+                    Text = "Controller controls",
+                    Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"]
+                });
+                panel.Children.Add(BuildShortcutGrid(controllerRows));
 
                 var dialog = new ContentDialog
                 {
                     XamlRoot = XamlRoot,
-                    Title = "Keyboard shortcuts",
+                    Title = "Keyboard & controller shortcuts",
                     CloseButtonText = "Close",
                     DefaultButton = ContentDialogButton.Close,
-                    Content = new ScrollViewer { MaxHeight = 480, Content = grid }
+                    Content = new ScrollViewer { MaxHeight = 480, Content = panel }
                 };
 
                 ShowOverlay();  // keep the bars up while the dialog is open
@@ -397,6 +592,34 @@ namespace ComicDeck.Pages
             {
                 _helpOpen = false;
             }
+        }
+
+        private static Grid BuildShortcutGrid((string Keys, string Action)[] rows)
+        {
+            var grid = new Grid { ColumnSpacing = 24, RowSpacing = 6 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            for (var i = 0; i < rows.Length; i++)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+                var keys = new TextBlock
+                {
+                    Text = rows[i].Keys,
+                    FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Code"),
+                    FontWeight = Microsoft.UI.Text.FontWeights.Normal
+                };
+                var action = new TextBlock { Text = rows[i].Action, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 };
+
+                Grid.SetRow(keys, i);
+                Grid.SetRow(action, i);
+                Grid.SetColumn(action, 1);
+                grid.Children.Add(keys);
+                grid.Children.Add(action);
+            }
+
+            return grid;
         }
 
         private async void RootPage_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -605,6 +828,7 @@ namespace ComicDeck.Pages
         {
             if (TopBar.Visibility == Visibility.Visible)
             {
+                _gamepadOverlayPinned = false;
                 _hideTimer.Stop();
                 SetOverlayVisible(false);
             }
@@ -676,7 +900,7 @@ namespace ComicDeck.Pages
 
         private void HideOverlay()
         {
-            if (_overBars || _flyoutOpen)
+            if (_overBars || _flyoutOpen || _gamepadOverlayPinned)
             {
                 RestartHideTimer(); // still in use: check again later
                 return;
