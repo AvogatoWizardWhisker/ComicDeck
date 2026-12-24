@@ -248,5 +248,10 @@
             <TextBlock Grid.Column="1" VerticalAlignment="Center"
                        Text="{x:Bind ViewModel.PageText, Mode=OneWay}"/>
         </Grid>
+
+        <!--<HyperlinkButton Content="Open Microsoft Store" Click="OpenStore_Click"
+                         HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,120"
+                         Visibility="{x:Bind ViewModel.NeedsCodec, Mode=OneWay}"/>-->
+
     </Grid>
 </Page>
