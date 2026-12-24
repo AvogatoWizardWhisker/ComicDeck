@@ -61,18 +61,23 @@ namespace ComicDeck.Services
                 using var input = source.AsRandomAccessStream();
 
                 var decoder = await BitmapDecoder.CreateAsync(input);
-                var scale = Math.Min(1.0, ThumbnailHeight / (double)decoder.PixelHeight);
-                var width = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * scale));
-                var height = (uint)Math.Max(1, Math.Round(decoder.PixelHeight * scale));
+
+                var quarter = await ImageOrientation.IsQuarterTurnAsync(decoder);
+                var srcW = quarter ? decoder.PixelHeight : decoder.PixelWidth;  // displayed size
+                var srcH = quarter ? decoder.PixelWidth : decoder.PixelHeight;
+
+                var scale = Math.Min(1.0, ThumbnailHeight / (double)srcH);
+                var width = (uint)Math.Max(1, Math.Round(srcW * scale));    // final displayed size
+                var height = (uint)Math.Max(1, Math.Round(srcH * scale));
 
                 var transform = new BitmapTransform
                 {
-                    ScaledWidth = width,
-                    ScaledHeight = height,
+                    ScaledWidth = quarter ? height : width,     // the box in the stored orientation
+                    ScaledHeight = quarter ? width : height,
                     InterpolationMode = BitmapInterpolationMode.Fant
                 };
                 var pixels = await decoder.GetPixelDataAsync(
-                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+                    BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform, ExifOrientationMode.RespectExifOrientation, ColorManagementMode.DoNotColorManage);
 
                 using var output = new InMemoryRandomAccessStream();
                 var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, output);
