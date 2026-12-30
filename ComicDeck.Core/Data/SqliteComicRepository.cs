@@ -179,7 +179,7 @@ namespace ComicDeck.Core.Data
 
             // Count only: files with the same name and size but in different folders would be ambiguous
             var ids = await _db.QueryScalarsAsync<int>(
-                "SELECT Id FROM Comic WHERE FileSize = ? AND substr(FilePath, -?) = COLLATE NOCASE LIMIT 2",
+                "SELECT Id FROM Comic WHERE FileSize = ? AND substr(FilePath, -?) = ? COLLATE NOCASE LIMIT 2",
                 fileSize, length, suffix);
 
             return ids.Count == 1 ? ids[0] : 0;
