@@ -13,7 +13,7 @@ namespace ComicDeck.Core.Library
     public sealed class LibraryScanner : ILibraryScanner
     {
         private static readonly HashSet<string> ComicExtension =
-            new(StringComparer.OrdinalIgnoreCase) { ".cbz", ".cbr", "cb7", ".cbt" };
+            new(StringComparer.OrdinalIgnoreCase) { ".cbz", ".cbr", ".cb7", ".cbt" };
 
         // File systems and databases round timestamps differently, so don't demand an exact match
         private static readonly TimeSpan TimestampTolerance = TimeSpan.FromSeconds(2);
