@@ -38,6 +38,7 @@ public sealed partial class TextReaderViewModel : ObservableObject, IDisposable
 
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private readonly SemaphoreSlim _bookmarkGate = new(1, 1);
+    private readonly object _chapterLoadSync = new();
 
     private EpubTextDocument? _document;
     private ReadingProgress? _progress;
@@ -218,9 +219,15 @@ public sealed partial class TextReaderViewModel : ObservableObject, IDisposable
         if (doc is null || ChapterCount == 0) return;
 
         var target = Math.Clamp(index, 0, ChapterCount - 1);
-        var version = ++_loadVersion;
-        _chapterLoadCts?.Cancel();
-        var chapterLoadCts = _chapterLoadCts = new CancellationTokenSource();
+        int version;
+        CancellationTokenSource chapterLoadCts;
+        lock (_chapterLoadSync)
+        {
+            version = ++_loadVersion;
+            var previousChapterLoadCts = _chapterLoadCts;
+            chapterLoadCts = _chapterLoadCts = new CancellationTokenSource();
+            previousChapterLoadCts?.Cancel();
+        }
         IsLoading = true;
         ErrorMessage = null;
 
@@ -255,7 +262,13 @@ public sealed partial class TextReaderViewModel : ObservableObject, IDisposable
             if (version == _loadVersion)
                 IsLoading = false;
 
-            chapterLoadCts.Dispose();
+            lock (_chapterLoadSync)
+            {
+                if (ReferenceEquals(_chapterLoadCts, chapterLoadCts))
+                    _chapterLoadCts = null;
+
+                chapterLoadCts.Dispose();
+            }
         }
     }
 
@@ -550,9 +563,13 @@ public sealed partial class TextReaderViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _loadVersion++;
-        _chapterLoadCts?.Cancel();
-        _chapterLoadCts = null;
+        lock (_chapterLoadSync)
+        {
+            _loadVersion++;
+            var chapterLoadCts = _chapterLoadCts;
+            _chapterLoadCts = null;
+            chapterLoadCts?.Cancel();
+        }
         _saveDelay?.Cancel();
         _saveDelay = null;
         _progress = null;
