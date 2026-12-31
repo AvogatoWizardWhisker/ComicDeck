@@ -21,6 +21,8 @@ namespace ComicDeck.Core.Archives
                 ArchiveFormat.Rar or ArchiveFormat.SevenZip or ArchiveFormat.Tar =>
                 SharpCompressComicArchive.Open(filePath, format),
 
+                ArchiveFormat.Epub => EpubComicArchive.Open(filePath),
+
                 _ => throw new ArchiveException(ArchiveErrorKind.Unsupported, $"Not recongnised comic archive format.")
             };
         }

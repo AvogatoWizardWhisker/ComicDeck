@@ -29,7 +29,7 @@
             <!-- Reader -->
             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Reader" Margin="1,24,0,1"/>
             <controls:SettingsCard Header="Default page fit"
-                                   Description="sed for comices you haven't customized.">
+                                   Description="Used for comics you haven't customized.">
                 <controls:SettingsCard.HeaderIcon>
                     <FontIcon Glyph="&#xE7C3;"/>
                 </controls:SettingsCard.HeaderIcon>
@@ -92,6 +92,7 @@
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                        Opacity="0.8" Margin="1,4,0,0"/>
 
+            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="Privacy" Margin="1,22,0,4"/>
             <controls:SettingsCard Header="Manage recent files"
                                    Description="Comics opened from outside your library are remembered on Home. Clearing forgets them. Your files and library are not affected">
                 <controls:SettingsCard.HeaderIcon>

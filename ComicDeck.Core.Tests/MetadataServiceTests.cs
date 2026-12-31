@@ -4,6 +4,7 @@ using System.Text;
 using System.IO.Compression;
 using ComicDeck.Core.Metadata;
 using ComicDeck.Core.Archives;
+using ComicDeck.Core.Models;
 
 namespace ComicDeck.Core.Tests;
 
@@ -65,5 +66,73 @@ public sealed class MetadataServiceTests : IDisposable
         var m = await new MetadataService().ReadAsync(archive, TestContext.Current.CancellationToken);
 
         Assert.Equal("Saga", m.Series);
+    }
+
+    [Fact]
+    public async Task Reads_epub_opf_metadata_and_rtl_direction()
+    {
+        var epubPath = new TestEpubBuilder
+        {
+            Title = "Akira Vol. 1",
+            PageProgressionDirection = "rtl",
+            ExtraMetadataXml = """
+                <dc:creator id="c1">Katsuhiro Otomo</dc:creator>
+                <dc:publisher>Kodansha</dc:publisher>
+                <dc:description>&lt;p&gt;Neo-Tokyo &amp;amp; cyberpunks.&lt;/p&gt;</dc:description>
+                <dc:date>1984-10-02</dc:date>
+                <dc:language>en</dc:language>
+                <dc:subject>Cyberpunk</dc:subject>
+                <dc:subject>Sci-Fi</dc:subject>
+                <meta id="col1" property="belongs-to-collection">Akira</meta>
+                <meta refines="#col1" property="group-position">1</meta>
+                """
+        }
+        .AddImage("img-1", "images/p1.png")
+        .AddSpinePage("p1", "text/p1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p1.png"/></body></html>""")
+        .Build(Path.Combine(_dir, "akira.epub"));
+
+        using var archive = EpubComicArchive.Open(epubPath);
+        var m = await new MetadataService().ReadAsync(archive, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Akira Vol. 1", m.Title);
+        Assert.Equal("Akira", m.Series);
+        Assert.Equal("1", m.Number);
+        Assert.Equal("Katsuhiro Otomo", m.Writer);
+        Assert.Equal("Kodansha", m.Publisher);
+        Assert.Equal("Neo-Tokyo & cyberpunks.", m.Summary);
+        Assert.Equal(1984, m.Year);
+        Assert.Equal(10, m.Month);
+        Assert.Equal(2, m.Day);
+        Assert.Equal("en", m.LanguageIsoCode);
+        Assert.Equal("Cyberpunk, Sci-Fi", m.Tags);
+        Assert.Equal(ReadingDirection.RightToLeft, m.ReadingDirection);
+        Assert.Equal(1, m.PageCount);
+    }
+
+    [Fact]
+    public async Task ComicInfo_overrides_epub_opf_metadata_and_calibre_series_fallback_works()
+    {
+        var epubPath = new TestEpubBuilder
+        {
+            EpubVersion = "2.0",
+            Title = "OPF Title",
+            PageProgressionDirection = "ltr",
+            ComicInfoXml = "<ComicInfo><Title>XML Title</Title><Manga>YesAndRightToLeft</Manga></ComicInfo>",
+            ExtraMetadataXml = """
+                <meta name="calibre:series" content="Calibre Series"/>
+                <meta name="calibre:series_index" content="4"/>
+                """
+        }
+        .AddImage("img-1", "images/p1.png")
+        .AddSpinePage("p1", "text/p1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p1.png"/></body></html>""")
+        .Build(Path.Combine(_dir, "override.epub"));
+
+        using var archive = EpubComicArchive.Open(epubPath);
+        var m = await new MetadataService().ReadAsync(archive, TestContext.Current.CancellationToken);
+
+        Assert.Equal("XML Title", m.Title);
+        Assert.Equal("Calibre Series", m.Series);
+        Assert.Equal("4", m.Number);
+        Assert.Equal(ReadingDirection.RightToLeft, m.ReadingDirection);
     }
 }

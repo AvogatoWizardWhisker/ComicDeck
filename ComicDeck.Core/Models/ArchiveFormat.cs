@@ -11,5 +11,6 @@ namespace ComicDeck.Core.Models
         Rar = 2,        // .cbr
         SevenZip = 3,   // .cb7
         Tar = 4,        // .cbt
+        Epub = 5,       // .epub
     }
 }

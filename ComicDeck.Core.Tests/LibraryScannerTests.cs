@@ -163,5 +163,40 @@ namespace ComicDeck.Core.Tests
                 () => _scanner.ScanAsync(_root, null, cts.Token));
 
         }
+
+        [Fact]
+        public async Task Scans_epub_comics_and_reports_text_only_epubs_without_stopping()
+        {
+            new TestEpubBuilder
+            {
+                Title = "Manga One",
+                PageProgressionDirection = "rtl",
+                ExtraMetadataXml = """
+                    <meta id="c1" property="belongs-to-collection">Manga Series</meta>
+                    <meta refines="#c1" property="group-position">2</meta>
+                    """
+            }
+            .AddImage("img-cover", "images/cover.png", isCover: true)
+            .AddImage("img-1", "images/p1.png")
+            .AddSpinePage("p1", "text/p1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p1.png"/></body></html>""")
+            .Build(Path.Combine(_root, "manga.epub"));
+
+            new TestEpubBuilder()
+                .AddSpinePage("ch1", "text/ch1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Text only.</p></body></html>""")
+                .Build(Path.Combine(_root, "novel.epub"));
+
+            var result = await _scanner.ScanAsync(_root, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(1, result.Added);
+            var failure = Assert.Single(result.Failures);
+            Assert.EndsWith("novel.epub", failure.FilePath);
+
+            var comic = Assert.Single(_repo.Comics);
+            Assert.Equal(ArchiveFormat.Epub, comic.Format);
+            Assert.Equal("Manga One", comic.Title);
+            Assert.Equal("2", comic.Number);
+            Assert.Equal(ReadingDirection.RightToLeft, comic.ReadingDirection);
+            Assert.Equal(2, comic.PageCount);
+        }
     }
 }
