@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO.Compression;
 using System.Text;
 using ComicDeck.Core.Models;
 
@@ -11,13 +12,22 @@ namespace ComicDeck.Core.Archives
     public static class ArchiveFormatDetector
     {
         private const int HeaderSize = 262; // enough to reach the "ustar" marker at offset 257
+        private const string EpubMimeType = "application/epub+zip";
 
         public static ArchiveFormat DetectFromFile(string filePath)
         {
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var header = new byte[HeaderSize];
-            var read = stream.ReadAtLeast(header, HeaderSize, throwOnEndOfStream: false);
-            return Detect(header.AsSpan(0, read));
+            ArchiveFormat format;
+            using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                var header = new byte[HeaderSize];
+                var read = stream.ReadAtLeast(header, HeaderSize, throwOnEndOfStream: false);
+                format = Detect(header.AsSpan(0, read));
+            }
+
+            if (format == ArchiveFormat.Zip && IsEpubZip(filePath))
+                return ArchiveFormat.Epub;
+
+            return format;
         }
 
         public static ArchiveFormat Detect(ReadOnlySpan<byte> header)
@@ -43,6 +53,35 @@ namespace ComicDeck.Core.Archives
 
             return ArchiveFormat.Unknown;
 
+        }
+
+        private static bool IsEpubZip(string filePath)
+        {
+            try
+            {
+                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: false);
+
+                var mimeEntry = zip.Entries.FirstOrDefault(e =>
+                    e.FullName.Equals("mimetype", StringComparison.OrdinalIgnoreCase));
+                if (mimeEntry is not null)
+                {
+                    using var entryStream = mimeEntry.Open();
+                    var buffer = new byte[64];
+                    var read = entryStream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+                    var value = Encoding.UTF8.GetString(buffer, 0, read).Trim();
+                    if (value.Equals(EpubMimeType, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+
+                return zip.Entries.Any(e =>
+                    e.FullName.Replace('\\', '/').Equals("META-INF/container.xml", StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // Let ZipComicArchive report corrupt/unreadable ZIP archives.
+                return false;
+            }
         }
     }
 }

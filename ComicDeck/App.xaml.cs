@@ -120,6 +120,7 @@ namespace ComicDeck
             services.AddSingleton<PageImageLoader>();
             services.AddSingleton<CoverThumbnailService>();
             services.AddSingleton<ReaderSettings>();
+            services.AddSingleton<TextReaderSettings>();
             services.AddSingleton<ThemeService>();
             services.AddSingleton<GamepadService>();
             
@@ -127,6 +128,7 @@ namespace ComicDeck
             // ViewModels : one per page, created each time the page is opened
             services.AddTransient<HomeViewModel>();
             services.AddTransient<ReaderViewModel>();
+            services.AddTransient<TextReaderViewModel>();
             services.AddTransient<LibraryViewModel>();
             services.AddSingleton<ILibraryScanner, LibraryScanner>();
             services.AddTransient<SettingsViewModel>();

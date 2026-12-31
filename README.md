@@ -17,7 +17,7 @@
 
 * **Smart Memory & Caching:** Asynchronous page preloading (`PageCache`) with viewport-aware decode sizing keeps page turns instant while minimizing memory usage.
 
-* **Distraction-Free UI:** Auto-hiding top/bottom HUD overlays, full-screen mode (`F11`), drag-and-drop file opening, and Windows file-type associations (`.cbz`, `.cbr`, `.cb7`, `.cbt`).
+* **Distraction-Free UI:** Auto-hiding top/bottom HUD overlays, full-screen mode (`F11`), drag-and-drop file opening, and Windows file-type associations (`.cbz`, `.cbr`, `.cb7`, `.cbt`, `.epub`).
 
 ### 📚 Library & Series Management
 
@@ -33,7 +33,7 @@
 
 ### 🏷️ Metadata & Archive Engine
 
-* **Magic-Byte Format Detection:** Identifies `.cbz` (ZIP), `.cbr` (RAR4/RAR5), `.cb7` (7z), and `.cbt` (TAR) by file header bytes rather than trusting file extensions alone.
+* **Magic-Byte Format Detection:** Identifies `.cbz` (ZIP), `.cbr` (RAR4/RAR5), `.cb7` (7z), `.cbt` (TAR), and `.epub` (image-based comic/manga EPUBs) by file header and container inspection rather than trusting file extensions alone.
 
 * **Solid Archive Optimization:** Automatically extracts solid RAR/7z archives to a temporary background cache on first read so jumping to later pages is instantaneous.
 
@@ -130,6 +130,8 @@ ComicDeck/
 * [**CommunityToolkit.Mvvm**](https://github.com/CommunityToolkit/dotnet) — Source-generated observable properties and MVVM architecture.
 
 * [**SharpCompress**](https://github.com/adamhathcock/sharpcompress) — Multi-format archive extraction for `.cbr`, `.cb7`, and `.cbt`.
+
+* [**VersOne.Epub**](https://github.com/vers-one/EpubReader) — EPUB container parsing and metadata extraction for image-based comic and manga `.epub` files.
 
 * [**sqlite-net-pcl**](https://github.com/praeclarum/sqlite-net) — Lightweight local SQLite database for library indexing and reading progress.
 

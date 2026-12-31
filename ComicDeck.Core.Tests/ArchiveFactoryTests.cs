@@ -61,5 +61,37 @@ namespace ComicDeck.Core.Tests
 
             Assert.Equal(ArchiveErrorKind.NotFound, ex.Kind);
         }
+
+        [Fact]
+        public void Detects_and_opens_epub_even_when_misnamed_as_cbz()
+        {
+            var epubPath = new TestEpubBuilder()
+                .AddImage("img-1", "images/p1.png")
+                .AddSpinePage("p1", "text/p1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p1.png"/></body></html>""")
+                .Build(Path.Combine(_dir, "comic.epub"));
+
+            Assert.Equal(ArchiveFormat.Epub, ArchiveFormatDetector.DetectFromFile(epubPath));
+
+            var misnamed = Path.Combine(_dir, "comic-in-disguise.cbz");
+            File.Copy(epubPath, misnamed);
+            Assert.Equal(ArchiveFormat.Epub, ArchiveFormatDetector.DetectFromFile(misnamed));
+
+            using var archive = new ComicArchiveFactory().Open(misnamed);
+            Assert.IsType<EpubComicArchive>(archive);
+        }
+
+        [Theory]
+        [InlineData("a.cbz", true)]
+        [InlineData("a.CBR", true)]
+        [InlineData("a.cb7", true)]
+        [InlineData("a.cbt", true)]
+        [InlineData("a.epub", true)]
+        [InlineData("a.EPUB", true)]
+        [InlineData("a.pdf", false)]
+        [InlineData("a.txt", false)]
+        public void ComicFileTypes_matches_supported_extensions(string fileName, bool expected)
+        {
+            Assert.Equal(expected, ComicFileTypes.IsComic(fileName));
+        }
     }
 }

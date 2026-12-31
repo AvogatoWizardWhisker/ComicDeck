@@ -23,11 +23,11 @@ namespace ComicDeck
             AppWindow.SetIcon("Assets/AppIcon.ico");
             AppWindow.Closing += async (_, args) =>
             {
-                if (_closeHandled || NavFrame.Content is not ReaderPage reader) return;
+                if (_closeHandled || NavFrame.Content is not IReaderHost reader) return;
 
                 args.Cancel = true;     // hold the close until the save finishes
                 _closeHandled = true;
-                try { await reader.ViewModel.CloseAsync(); }
+                try { await reader.CloseAsync(); }
                 catch (Exception) { }   // a failed save must never trap the window open
                 Close();
             };
@@ -112,7 +112,7 @@ namespace ComicDeck
                 // a database problem must not stop the comic from opening
             }
 
-            NavFrame.Navigate(typeof(ReaderPage), new ReaderRequest(path, id));
+            await ReaderNavigation.OpenAsync(NavFrame, path, id);
         }
 
         private void Root_DragOver(object sender, DragEventArgs e)
@@ -156,7 +156,7 @@ namespace ComicDeck
 
         private void OnGamepadDirectionPressed(object? sender, GamepadDirectionEventArgs args)
         {
-            if (NavFrame.Content is ReaderPage reader)
+            if (NavFrame.Content is IReaderHost reader)
             {
                 reader.HandleGamepadDirection(args.Direction, args.FromDpad);
                 return;
@@ -167,7 +167,7 @@ namespace ComicDeck
 
         private void OnGamepadButtonPressed(object? sender, GamepadButton button)
         {
-            if (NavFrame.Content is ReaderPage reader)
+            if (NavFrame.Content is IReaderHost reader)
             {
                 reader.HandleGamepadButton(button);
                 return;
@@ -224,7 +224,7 @@ namespace ComicDeck
 
         private void OnGamepadAxesUpdated(object? sender, GamepadAxisEventArgs args)
         {
-            if (NavFrame.Content is ReaderPage reader)
+            if (NavFrame.Content is IReaderHost reader)
             {
                 reader.HandleGamepadAxes(args.Snapshot, args.DeltaSeconds);
                 return;

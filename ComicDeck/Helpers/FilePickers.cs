@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
+using ComicDeck.Core.Archives;
 
 namespace ComicDeck.Helpers
 {
@@ -16,7 +17,7 @@ namespace ComicDeck.Helpers
             // WinUI 3 pickers must be told which window owns them, or they throw
             InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(App.CurrentWindow));
 
-            foreach (var extension in new[] { ".cbz", ".cbr", ".cb7", ".cbt" })
+            foreach (var extension in ComicFileTypes.Extensions)
                 picker.FileTypeFilter.Add(extension);
 
             var file = await picker.PickSingleFileAsync();

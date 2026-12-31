@@ -163,5 +163,48 @@ namespace ComicDeck.Core.Tests
                 () => _scanner.ScanAsync(_root, null, cts.Token));
 
         }
+
+        [Fact]
+        public async Task Scans_image_and_text_epubs_and_reports_empty_epubs_without_stopping()
+        {
+            new TestEpubBuilder
+            {
+                Title = "Manga One",
+                PageProgressionDirection = "rtl",
+                ExtraMetadataXml = """
+                    <meta id="c1" property="belongs-to-collection">Manga Series</meta>
+                    <meta refines="#c1" property="group-position">2</meta>
+                    """
+            }
+            .AddImage("img-cover", "images/cover.png", isCover: true)
+            .AddImage("img-1", "images/p1.png")
+            .AddSpinePage("p1", "text/p1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><img src="../images/p1.png"/></body></html>""")
+            .Build(Path.Combine(_root, "manga.epub"));
+
+            new TestEpubBuilder { Title = "My Novel" }
+                .AddSpinePage("ch1", "text/ch1.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Text only chapter one.</p></body></html>""")
+                .AddSpinePage("ch2", "text/ch2.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body><p>Text only chapter two.</p></body></html>""")
+                .Build(Path.Combine(_root, "novel.epub"));
+
+            new TestEpubBuilder()
+                .AddSpinePage("empty", "text/empty.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><body>   </body></html>""")
+                .Build(Path.Combine(_root, "empty.epub"));
+
+            var result = await _scanner.ScanAsync(_root, cancellationToken: TestContext.Current.CancellationToken);
+
+            Assert.Equal(2, result.Added);
+            var failure = Assert.Single(result.Failures);
+            Assert.EndsWith("empty.epub", failure.FilePath);
+
+            var manga = _repo.Comics.Single(c => c.Title == "Manga One");
+            Assert.Equal(ArchiveFormat.Epub, manga.Format);
+            Assert.Equal("2", manga.Number);
+            Assert.Equal(ReadingDirection.RightToLeft, manga.ReadingDirection);
+            Assert.Equal(2, manga.PageCount);
+
+            var novel = _repo.Comics.Single(c => c.Title == "My Novel");
+            Assert.Equal(ArchiveFormat.Epub, novel.Format);
+            Assert.Equal(2, novel.PageCount); // chapter count
+        }
     }
 }

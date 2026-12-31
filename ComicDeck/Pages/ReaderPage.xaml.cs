@@ -23,7 +23,7 @@ using Windows.System;
 
 namespace ComicDeck.Pages
 {
-    public sealed partial class ReaderPage : Page
+    public sealed partial class ReaderPage : Page, IReaderHost
     {
         private const double ZoomHeadroom = 1.0;   // decode this much larger than the screen, so zoom stays sharp
         private const double DoubleTapZoom = 1.5;
@@ -60,6 +60,8 @@ namespace ComicDeck.Pages
 
             UpdateFitChecks();
         }
+
+        public Task CloseAsync() => ViewModel.CloseAsync();
 
         private MainWindow? Shell => App.CurrentWindow as MainWindow;
 

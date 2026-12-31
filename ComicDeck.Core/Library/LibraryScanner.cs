@@ -12,9 +12,6 @@ namespace ComicDeck.Core.Library
 {
     public sealed class LibraryScanner : ILibraryScanner
     {
-        private static readonly HashSet<string> ComicExtension =
-            new(StringComparer.OrdinalIgnoreCase) { ".cbz", ".cbr", ".cb7", ".cbt" };
-
         // File systems and databases round timestamps differently, so don't demand an exact match
         private static readonly TimeSpan TimestampTolerance = TimeSpan.FromSeconds(2);
 
@@ -153,7 +150,7 @@ namespace ComicDeck.Core.Library
             };
 
             return Directory.EnumerateFiles(folderPath, "*", options)
-                .Where(f => ComicExtension.Contains(Path.GetExtension(f)))
+                .Where(ComicFileTypes.IsComic)
                 .OrderBy(f => f, NaturalStringComparer.Instance)
                 .ToList();
         }
