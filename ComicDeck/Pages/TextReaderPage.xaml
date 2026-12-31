@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="ComicDeck.Pages.TextReaderPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ComicDeck.ViewModels"
+    KeyboardAcceleratorPlacementMode="Hidden">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="Down" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Up" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Right" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Left" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Space" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="PageDown" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="PageUp" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Home" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="End" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Escape" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="F11" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="F1" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="B" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="N" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="T" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Add" Modifiers="Control" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Subtract" Modifiers="Control" Invoked="OnAccelerator"/>
+        <KeyboardAccelerator Key="Number0" Modifiers="Control" Invoked="OnAccelerator"/>
+    </Page.KeyboardAccelerators>
+
+    <Grid x:Name="RootPage">
+        <ScrollViewer
+            x:Name="Scroller"
+            VerticalScrollBarVisibility="Auto"
+            HorizontalScrollBarVisibility="Disabled"
+            Padding="32,76,32,76"
+            Tapped="Scroller_Tapped"
+            PointerWheelChanged="Scroller_PointerWheelChanged">
+            <ContentPresenter x:Name="ChapterHost" HorizontalAlignment="Stretch"/>
+        </ScrollViewer>
+
+        <ProgressRing
+            Width="40"
+            Height="40"
+            IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"/>
+
+        <TextBlock
+            Margin="24"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            TextWrapping="Wrap"
+            Text="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"/>
+
+        <Grid x:Name="TopBar" VerticalAlignment="Top" Padding="12,8" ColumnSpacing="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1"
+              PointerEntered="Bars_PointerEntered" PointerExited="Bars_PointerExited">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Click="Back_Click" ToolTipService.ToolTip="Back to library (Esc)" AutomationProperties.Name="Back">
+                <FontIcon Glyph="&#xE72B;"/>
+            </Button>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                <TextBlock TextTrimming="CharacterEllipsis" Style="{StaticResource BodyStrongTextBlockStyle}"
+                           Text="{x:Bind ViewModel.Title, Mode=OneWay}"/>
+                <TextBlock TextTrimming="CharacterEllipsis" Style="{StaticResource CaptionTextBlockStyle}"
+                           Opacity="0.7" Text="{x:Bind ViewModel.ChapterTitle, Mode=OneWay}"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="TocButton" ToolTipService.ToolTip="Table of contents (T)" AutomationProperties.Name="Table of contents">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8FD;" FontSize="16"/>
+                        <TextBlock Text="Contents"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout x:Name="TocFlyout" Placement="Bottom" Opened="Flyout_Opened" Closed="Flyout_Closed">
+                            <StackPanel Width="320" Spacing="8">
+                                <TextBlock Text="Table of contents" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+                                <ListView ItemsSource="{x:Bind ViewModel.TocItems}" MaxHeight="400"
+                                          SelectionMode="None" IsItemClickEnabled="True"
+                                          ItemClick="TocItem_Click">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:TextTocEntry">
+                                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis"
+                                                       Margin="{x:Bind IndentMargin}"/>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button x:Name="AppearanceButton" ToolTipService.ToolTip="Appearance" AutomationProperties.Name="Appearance">
+                    <TextBlock Text="Aa" FontWeight="SemiBold"/>
+                    <Button.Flyout>
+                        <Flyout x:Name="AppearanceFlyout" Placement="Bottom" Opened="Flyout_Opened" Closed="Flyout_Closed">
+                            <StackPanel Width="280" Spacing="12">
+                                <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}"/>
+
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Font size" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Content="A−" Click="FontSmaller_Click" AutomationProperties.Name="Decrease font size"/>
+                                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.FontSizeText, Mode=OneWay}"
+                                               VerticalAlignment="Center" MinWidth="46" TextAlignment="Center"/>
+                                    <Button Grid.Column="3" Content="A+" Click="FontLarger_Click" AutomationProperties.Name="Increase font size"/>
+                                </Grid>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Font" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8"/>
+                                    <ComboBox x:Name="FontFamilyBox" HorizontalAlignment="Stretch" SelectionChanged="FontFamily_Changed"/>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Line spacing" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8"/>
+                                    <ComboBox x:Name="LineSpacingBox" HorizontalAlignment="Stretch" SelectionChanged="LineSpacing_Changed">
+                                        <ComboBoxItem Content="Compact (1.3×)" Tag="1.3"/>
+                                        <ComboBoxItem Content="Snug (1.5×)" Tag="1.5"/>
+                                        <ComboBoxItem Content="Default (1.6×)" Tag="1.6"/>
+                                        <ComboBoxItem Content="Relaxed (1.8×)" Tag="1.8"/>
+                                        <ComboBoxItem Content="Spacious (2.0×)" Tag="2.0"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Width" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8"/>
+                                    <ComboBox x:Name="ColumnWidthBox" HorizontalAlignment="Stretch" SelectionChanged="ColumnWidth_Changed">
+                                        <ComboBoxItem Content="Narrow" Tag="Narrow"/>
+                                        <ComboBoxItem Content="Medium" Tag="Medium"/>
+                                        <ComboBoxItem Content="Wide" Tag="Wide"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Theme" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.8"/>
+                                    <ComboBox x:Name="ThemeBox" HorizontalAlignment="Stretch" SelectionChanged="Theme_Changed">
+                                        <ComboBoxItem Content="Match app" Tag="App"/>
+                                        <ComboBoxItem Content="Light" Tag="Light"/>
+                                        <ComboBoxItem Content="Sepia" Tag="Sepia"/>
+                                        <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button Click="Bookmark_Click" ToolTipService.ToolTip="Bookmark this chapter (B)"
+                        AutomationProperties.Name="Bookmark this chapter">
+                    <FontIcon Glyph="{x:Bind ViewModel.BookmarkGlyph, Mode=OneWay}" FontSize="16"/>
+                </Button>
+
+                <Button ToolTipService.ToolTip="Bookmarks and notes" AutomationProperties.Name="Bookmarks and notes">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE728;" FontSize="16"/>
+                        <TextBlock Text="{x:Bind ViewModel.BookmarkCount, Mode=OneWay}"/>
+                    </StackPanel>
+                    <Button.Flyout>
+                        <Flyout x:Name="BookmarksFlyout" Placement="Bottom" Opened="Flyout_Opened" Closed="Flyout_Closed">
+                            <StackPanel Width="320" Spacing="8">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Bookmarks" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1" Click="AddNote_Click" ToolTipService.ToolTip="Note on this chapter (N)">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon Glyph="&#xE70F;" FontSize="14"/>
+                                            <TextBlock Text="Note"/>
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                                           Text="No bookmarks yet. Press B to bookmark this chapter."
+                                           Visibility="{x:Bind ViewModel.HasNoBookmarks, Mode=OneWay}"/>
+
+                                <ListView ItemsSource="{x:Bind ViewModel.Bookmarks}" MaxHeight="300"
+                                          SelectionMode="None" IsItemClickEnabled="True"
+                                          ItemClick="Bookmark_ItemClick"
+                                          Visibility="{x:Bind ViewModel.HasBookmarks, Mode=OneWay}">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:BookmarkItem">
+                                            <Grid ColumnSpacing="8" Padding="0,4">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{x:Bind PageText}" Style="{StaticResource BodyTextBlockStyle}"/>
+                                                    <TextBlock Text="{x:Bind NoteText}" TextWrapping="Wrap" MaxLines="3"
+                                                               TextTrimming="CharacterEllipsis" Opacity="0.8"
+                                                               Visibility="{x:Bind HasNote}"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="1" Tag="{x:Bind}" Click="EditNote_Click"
+                                                        ToolTipService.ToolTip="Edit note" AutomationProperties.Name="Edit note">
+                                                    <FontIcon Glyph="&#xE70F;" FontSize="14"/>
+                                                </Button>
+                                                <Button Grid.Column="2" Tag="{x:Bind}" Click="DeleteBookmark_Click"
+                                                        ToolTipService.ToolTip="Delete bookmark" AutomationProperties.Name="Delete bookmark">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="14"/>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button Click="Fullscreen_Click" ToolTipService.ToolTip="Fullscreen (F11)" AutomationProperties.Name="Fullscreen">
+                    <FontIcon Glyph="&#xE740;" FontSize="16"/>
+                </Button>
+
+                <Button Click="Help_Click" ToolTipService.ToolTip="Keyboard shortcuts (? or F1)" AutomationProperties.Name="Keyboard shortcuts">
+                    <FontIcon Glyph="&#xE897;" FontSize="16"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="BottomBar" VerticalAlignment="Bottom" Padding="16,8" ColumnSpacing="12"
+              Background="{ThemeResource LayerFillColorAltBrush}"
+              BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0"
+              PointerEntered="Bars_PointerEntered" PointerExited="Bars_PointerExited">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Click="PrevChapter_Click" ToolTipService.ToolTip="Previous chapter (Left)" AutomationProperties.Name="Previous chapter">
+                <FontIcon Glyph="&#xE76B;" FontSize="14"/>
+            </Button>
+
+            <Slider x:Name="ChapterSlider" Grid.Column="1" Minimum="1" Maximum="2" IsThumbToolTipEnabled="False"
+                    ValueChanged="ChapterSlider_ValueChanged"/>
+
+            <Button Grid.Column="2" Click="NextChapter_Click" ToolTipService.ToolTip="Next chapter (Right)" AutomationProperties.Name="Next chapter">
+                <FontIcon Glyph="&#xE76C;" FontSize="14"/>
+            </Button>
+
+            <TextBlock Grid.Column="3" VerticalAlignment="Center" Margin="8,0,0,0"
+                       Text="{x:Bind ViewModel.ChapterStatusText, Mode=OneWay}"/>
+        </Grid>
+    </Grid>
+</Page>

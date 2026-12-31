@@ -34,16 +34,16 @@ namespace ComicDeck.Pages
 
         protected override void OnNavigatedTo(NavigationEventArgs e) => _series = e.Parameter as string;
 
-        private void Continue_Click(object sender, RoutedEventArgs e)
+        private async void Continue_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel.ContinueRequest is { } request)
-                Frame.Navigate(typeof(ReaderPage), request);
+                await ReaderNavigation.OpenAsync(Frame, request.Path, request.ComicId);
         }
 
-        private void Issue_ItemClick(object sender, ItemClickEventArgs e)
+        private async void Issue_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is ComicItemViewModel comic)
-                Frame.Navigate(typeof(ReaderPage), new ReaderRequest(comic.FilePath, comic.Id));
+                await ReaderNavigation.OpenAsync(Frame, comic.FilePath, comic.Id);
         }
 
         private void Issue_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

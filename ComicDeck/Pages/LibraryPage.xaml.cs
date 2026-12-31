@@ -119,10 +119,10 @@ namespace ComicDeck.Pages
 
         // cards (shared by both grids)
 
-        private void ComicGrid_ItemClick(object sender, ItemClickEventArgs e)
+        private async void ComicGrid_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is ComicItemViewModel comic)
-                Frame.Navigate(typeof(ReaderPage), new ReaderRequest(comic.FilePath, comic.Id));
+                await ReaderNavigation.OpenAsync(Frame, comic.FilePath, comic.Id);
         }
 
         private void ComicGrid_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

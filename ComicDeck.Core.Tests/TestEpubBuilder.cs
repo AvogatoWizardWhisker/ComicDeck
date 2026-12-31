@@ -79,27 +79,24 @@ internal sealed class TestEpubBuilder
         }
 
         var tocAttr = string.Empty;
-        if (IncludeToc)
+        if (EpubVersion.StartsWith('3'))
         {
-            if (EpubVersion.StartsWith('3'))
-            {
-                manifestBuilder.AppendLine("    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>");
-                WriteText(zip, "OEBPS/nav.xhtml", """
-                    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
-                      <body><nav epub:type="toc"><ol></ol></nav></body>
-                    </html>
-                    """);
-            }
-            else
-            {
-                tocAttr = " toc=\"ncx\"";
-                manifestBuilder.AppendLine("    <item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>");
-                WriteText(zip, "OEBPS/toc.ncx", """
-                    <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
-                      <head/><docTitle><text>Test</text></docTitle><navMap/>
-                    </ncx>
-                    """);
-            }
+            manifestBuilder.AppendLine("    <item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/>");
+            WriteText(zip, "OEBPS/nav.xhtml", """
+                <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+                  <body><nav epub:type="toc"><ol></ol></nav></body>
+                </html>
+                """);
+        }
+        else if (IncludeToc)
+        {
+            tocAttr = " toc=\"ncx\"";
+            manifestBuilder.AppendLine("    <item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>");
+            WriteText(zip, "OEBPS/toc.ncx", """
+                <ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <head/><docTitle><text>Test</text></docTitle><navMap/>
+                </ncx>
+                """);
         }
 
         var spineBuilder = new StringBuilder();

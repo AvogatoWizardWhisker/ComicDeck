@@ -24,11 +24,10 @@ namespace ComicDeck.Pages
                 await shell.OpenComicAsync(path);   // looks up the library id, so progress is saved
         }
 
-        private void ContinueList_ItemClick(object sender, ItemClickEventArgs e)
+        private async void ContinueList_ItemClick(object sender, ItemClickEventArgs e)
         {
             if (e.ClickedItem is ComicItemViewModel comic)
-                Frame.Navigate(typeof(ReaderPage),
-                    new ReaderRequest(comic.FilePath, comic.Id > 0 ? comic.Id : null));
+                await ReaderNavigation.OpenAsync(Frame, comic.FilePath, comic.Id > 0 ? comic.Id : null);
         }
 
         private void ContinueList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)

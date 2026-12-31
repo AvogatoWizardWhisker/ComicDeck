@@ -57,7 +57,10 @@ namespace ComicDeck.Services
             try
             {
                 using var archive = _archiveFactory.Open(comicPath);
-                using var source = await archive.OpenPageAsync(0);
+                using var source = archive is ICoverImageProvider coverProvider
+                    ? await coverProvider.OpenCoverAsync()
+                    : await archive.OpenPageAsync(0);
+                if (source is null) return false;
                 using var input = source.AsRandomAccessStream();
 
                 var decoder = await BitmapDecoder.CreateAsync(input);
