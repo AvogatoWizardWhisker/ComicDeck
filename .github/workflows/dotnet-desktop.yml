@@ -68,7 +68,7 @@ jobs:
         run: Remove-Item "$env:RUNNER_TEMP\signing.pfx" -ErrorAction SilentlyContinue
 
       - name: Upload the package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ComicDeck-${{ matrix.platform }}
           path: AppPackages/${{ matrix.platform }}
